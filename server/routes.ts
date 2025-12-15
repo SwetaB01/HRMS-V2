@@ -1520,7 +1520,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               companyId: leave.companyId || null, // Include companyId if available
               checkIn: null,
               checkOut: null,
-              totalDuration: leave.halfDay ? '4' : '8', // Set duration based on half/full day
+              totalDuration: null, // Leave duration blank for "On Leave" status
               earlySignIn: false,
               earlySignOut: false,
               lateSignIn: false,
@@ -1537,7 +1537,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             await storage.updateAttendance(existingAttendance.id, {
               status: 'On Leave',
               leaveTypeId: leave.leaveTypeId, // Associate with leave type
-              totalDuration: leave.halfDay ? '4' : '8', // Update duration
+              totalDuration: null, // Leave duration blank for "On Leave" status
             });
           }
           // Move to the next day
@@ -1694,7 +1694,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             status: 'On Leave',
             checkIn: null,
             checkOut: null,
-            totalDuration: approvedLeave.halfDay ? '4' : '8',
+            totalDuration: null,
             earlySignIn: false,
             earlySignOut: false,
             lateSignIn: false,
@@ -1705,7 +1705,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Update existing attendance to "On Leave" only if not already marked
           await storage.updateAttendance(existingAttendance.id, {
             status: 'On Leave',
-            totalDuration: approvedLeave.halfDay ? '4' : '8',
+            totalDuration: null,
           });
         }
 
