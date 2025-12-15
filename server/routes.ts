@@ -924,12 +924,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Employee not found" });
       }
 
+      console.log('Attendance regularization request:', {
+        attendanceId: id,
+        employeeId: employee.id,
+        employeeName: `${employee.firstName} ${employee.lastName}`,
+        employeeManagerId: employee.managerId,
+        employeeRoleId: employee.roleId,
+        employeeDepartmentId: employee.departmentId
+      });
+
       // Determine the approver (manager)
       let approverId = null;
       let approver = null;
 
       if (employee.roleId) {
         const employeeRole = await storage.getUserRole(employee.roleId);
+
+        console.log('Employee role:', {
+          roleId: employee.roleId,
+          roleName: employeeRole?.roleName,
+          accessLevel: employeeRole?.accessLevel,
+          level: employeeRole?.level
+        });
 
         // If Manager or Project Management, find Super Admin
         if (employeeRole && (employeeRole.accessLevel === 'Manager' || employeeRole.level === 2)) {
@@ -941,6 +957,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
               if (role && role.level === 1 && role.accessLevel === 'Admin') {
                 approverId = emp.id;
                 approver = emp;
+                console.log('Found Super Admin approver:', {
+                  approverId: emp.id,
+                  approverName: `${emp.firstName} ${emp.lastName}`
+                });
                 break;
               }
             }
@@ -949,8 +969,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // For regular employees, use their direct manager
           approverId = employee.managerId;
           approver = employee.managerId ? await storage.getUserProfile(employee.managerId) : null;
+          console.log('Using direct manager:', {
+            managerId: approverId,
+            managerName: approver ? `${approver.firstName} ${approver.lastName}` : 'None'
+          });
         }
       }
+
+      console.log('Final approver assignment:', {
+        approverId,
+        approverName: approver ? `${approver.firstName} ${approver.lastName}` : 'None'
+      });
 
       const updates: any = {
         regularizationRequested: true,

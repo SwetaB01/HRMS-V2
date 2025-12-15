@@ -371,20 +371,49 @@ export default function Approvals() {
       return true;
     }
     
-    // For managers, show regularizations assigned to them or from their subordinates
+    // For managers, show regularizations assigned to them
     if (currentUser?.accessLevel === 'Manager') {
-      // Check if this regularization is assigned to this manager
+      // Primary check: regularization assigned to this manager
       if (att.regularizationApprovedBy === currentUser?.id) {
+        console.log('Found regularization assigned to manager:', {
+          attendanceId: att.id,
+          userId: att.userId,
+          managerId: att.regularizationApprovedBy,
+          currentUserId: currentUser?.id
+        });
         return true;
       }
       
-      // Also check if the employee belongs to this manager (fallback for old records)
-      const employee = employees.find(emp => emp.id === att.userId);
-      return employee?.managerId === currentUser?.id;
+      // Fallback: check if the employee belongs to this manager (for old records without regularizationApprovedBy)
+      if (!att.regularizationApprovedBy) {
+        const employee = employees.find(emp => emp.id === att.userId);
+        if (employee?.managerId === currentUser?.id) {
+          console.log('Found regularization from subordinate (no assigned manager):', {
+            attendanceId: att.id,
+            userId: att.userId,
+            employeeManagerId: employee.managerId,
+            currentUserId: currentUser?.id
+          });
+          return true;
+        }
+      }
     }
     
     return false;
   }) : [];
+
+  console.log('Pending regularizations for manager:', {
+    userId: currentUser?.id,
+    accessLevel: currentUser?.accessLevel,
+    totalAttendance: allAttendance?.length,
+    pendingCount: pendingRegularizations.length,
+    pending: pendingRegularizations.map(att => ({
+      id: att.id,
+      userId: att.userId,
+      date: att.attendanceDate,
+      approvedBy: att.regularizationApprovedBy
+    }))
+  });
 
   return (
     <div className="space-y-6">
