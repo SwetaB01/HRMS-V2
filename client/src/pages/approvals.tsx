@@ -373,20 +373,37 @@ export default function Approvals() {
 
     // For managers, show regularizations assigned to them
     if (currentUser?.accessLevel === 'Manager') {
+      console.log('Checking regularization:', {
+        attendanceId: att.id,
+        userId: att.userId,
+        regularizationApprovedBy: att.regularizationApprovedBy,
+        currentUserId: currentUser?.id,
+        matches: att.regularizationApprovedBy === currentUser?.id
+      });
+
       // Primary check: regularization assigned to this manager
       if (att.regularizationApprovedBy === currentUser?.id) {
+        console.log('Regularization matches current manager - including');
         return true;
       }
       
       // Secondary check: employee is in the same department (fallback for old records)
       const employee = employees.find(emp => emp.id === att.userId);
       if (employee && currentUser.departmentId && employee.departmentId === currentUser.departmentId) {
+        console.log('Regularization from same department - including');
         return true;
       }
     }
 
     return false;
   }) : [];
+
+  console.log('Pending regularizations filtered:', {
+    total: allAttendance?.length || 0,
+    pending: pendingRegularizations.length,
+    currentUser: currentUser?.id,
+    accessLevel: currentUser?.accessLevel
+  });
 
   return (
     <div className="space-y-6">
