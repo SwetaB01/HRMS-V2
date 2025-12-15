@@ -553,6 +553,14 @@ export class PostgresStorage implements IStorage {
       status = 'Absent';
     }
 
+    console.log('Check-out status calculation:', {
+      userId,
+      checkInTime: existing.checkIn,
+      checkOutTime: now,
+      durationHours,
+      calculatedStatus: status
+    });
+
     const [updated] = await db.update(attendance)
       .set({
         checkOut: now,

@@ -797,6 +797,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const durationHours = parseFloat((durationMs / (1000 * 60 * 60)).toFixed(2));
         totalDuration = durationHours.toFixed(2);
 
+        console.log('Attendance update - duration calculation:', {
+          attendanceId: id,
+          checkIn: currentCheckIn,
+          checkOut: currentCheckOut,
+          durationHours,
+          userSelectedStatus: status
+        });
+
         // ALWAYS determine status based on hours worked, regardless of what user selected
         // Don't check "if (status === 'Present')" - apply logic unconditionally
         if (durationHours >= 8) {
@@ -806,6 +814,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         } else {
           finalStatus = 'Absent';
         }
+
+        console.log('Attendance update - final status:', finalStatus);
       } else if ((currentCheckIn && !currentCheckOut) || (!currentCheckIn && currentCheckOut)) {
         // Single punch - mark as Absent
         finalStatus = 'Absent';
