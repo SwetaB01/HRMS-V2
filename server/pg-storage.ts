@@ -517,7 +517,7 @@ export class PostgresStorage implements IStorage {
     const [newAttendance] = await db.insert(attendance).values({
       userId,
       attendanceDate: today,
-      status: 'Present',
+      status: 'In Progress',
       checkIn: now,
       checkOut: null,
       earlySignIn: false,
@@ -541,12 +541,16 @@ export class PostgresStorage implements IStorage {
     const now = new Date();
     const checkInTime = existing.checkIn ? new Date(existing.checkIn).getTime() : now.getTime();
     const durationMs = now.getTime() - checkInTime;
-    const durationHours = (durationMs / (1000 * 60 * 60)).toFixed(2);
+    const durationHours = parseFloat((durationMs / (1000 * 60 * 60)).toFixed(2));
+
+    // Set status to Present only if worked 8 hours or more
+    const status = durationHours >= 8 ? 'Present' : 'Half Day';
 
     const [updated] = await db.update(attendance)
       .set({
         checkOut: now,
-        totalDuration: durationHours,
+        totalDuration: durationHours.toFixed(2),
+        status: status,
       })
       .where(eq(attendance.id, existing.id))
       .returning();

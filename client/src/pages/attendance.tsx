@@ -409,6 +409,7 @@ export default function Attendance() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
+                            <SelectItem value="In Progress">In Progress</SelectItem>
                             <SelectItem value="Present">Present</SelectItem>
                             <SelectItem value="Absent">Absent</SelectItem>
                             <SelectItem value="On Leave">On Leave</SelectItem>

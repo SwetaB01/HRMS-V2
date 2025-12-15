@@ -690,6 +690,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let checkInDate = null;
       let checkOutDate = null;
       let totalDuration = null;
+      let finalStatus = status;
 
       if (checkIn) {
         checkInDate = new Date(checkIn);
@@ -702,13 +703,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Calculate duration if both check in and check out are provided
       if (checkInDate && checkOutDate) {
         const durationMs = checkOutDate.getTime() - checkInDate.getTime();
-        totalDuration = (durationMs / (1000 * 60 * 60)).toFixed(2);
+        const durationHours = parseFloat((durationMs / (1000 * 60 * 60)).toFixed(2));
+        totalDuration = durationHours.toFixed(2);
+
+        // If user selected "Present" but worked less than 8 hours, set to "Half Day"
+        if (status === 'Present' && durationHours < 8) {
+          finalStatus = 'Half Day';
+        }
       }
 
       const attendance = await storage.createAttendance({
         userId: effectiveUserId,
         attendanceDate,
-        status,
+        status: finalStatus,
         checkIn: checkInDate,
         checkOut: checkOutDate,
         totalDuration,
@@ -762,6 +769,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let checkInDate = undefined;
       let checkOutDate = undefined;
       let totalDuration = null;
+      let finalStatus = status;
 
       if (checkIn !== undefined) {
         checkInDate = checkIn ? new Date(checkIn) : null;
@@ -771,15 +779,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         checkOutDate = checkOut ? new Date(checkOut) : null;
       }
 
-      // Calculate duration if both check in and check out are provided
-      if (checkInDate && checkOutDate) {
-        const durationMs = checkOutDate.getTime() - checkInDate.getTime();
-        totalDuration = (durationMs / (1000 * 60 * 60)).toFixed(2);
+      // Get existing attendance to check current check-in/out times
+      const currentCheckIn = checkInDate !== undefined ? checkInDate : existingAttendance.checkIn;
+      const currentCheckOut = checkOutDate !== undefined ? checkOutDate : existingAttendance.checkOut;
+
+      // Calculate duration if both check in and check out are available
+      if (currentCheckIn && currentCheckOut) {
+        const durationMs = new Date(currentCheckOut).getTime() - new Date(currentCheckIn).getTime();
+        const durationHours = parseFloat((durationMs / (1000 * 60 * 60)).toFixed(2));
+        totalDuration = durationHours.toFixed(2);
+
+        // If user selected "Present" but worked less than 8 hours, set to "Half Day"
+        if (status === 'Present' && durationHours < 8) {
+          finalStatus = 'Half Day';
+        }
       }
 
       const updates: any = {};
       if (attendanceDate) updates.attendanceDate = attendanceDate;
-      if (status) updates.status = status;
+      if (finalStatus) updates.status = finalStatus;
       if (checkInDate !== undefined) updates.checkIn = checkInDate;
       if (checkOutDate !== undefined) updates.checkOut = checkOutDate;
       if (totalDuration !== null) updates.totalDuration = totalDuration;
