@@ -912,10 +912,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Reason is required" });
       }
 
+      // Get the attendance record to find the employee
+      const attendanceRecord = await storage.getAttendance(id);
+      if (!attendanceRecord) {
+        return res.status(404).json({ message: "Attendance record not found" });
+      }
+
+      // Get employee details to find their manager
+      const employee = await storage.getUserProfile(attendanceRecord.userId);
+      if (!employee) {
+        return res.status(404).json({ message: "Employee not found" });
+      }
+
+      // Determine the approver (manager)
+      let approverId = null;
+      let approver = null;
+
+      if (employee.roleId) {
+        const employeeRole = await storage.getUserRole(employee.roleId);
+
+        // If Manager or Project Management, find Super Admin
+        if (employeeRole && (employeeRole.accessLevel === 'Manager' || employeeRole.level === 2)) {
+          const allEmployees = await storage.getAllUserProfiles();
+
+          for (const emp of allEmployees) {
+            if (emp.roleId && emp.id !== attendanceRecord.userId) {
+              const role = await storage.getUserRole(emp.roleId);
+              if (role && role.level === 1 && role.accessLevel === 'Admin') {
+                approverId = emp.id;
+                approver = emp;
+                break;
+              }
+            }
+          }
+        } else {
+          // For regular employees, use their direct manager
+          approverId = employee.managerId;
+          approver = employee.managerId ? await storage.getUserProfile(employee.managerId) : null;
+        }
+      }
+
       const updates: any = {
         regularizationRequested: true,
         regularizationReason: reason,
         regularizationStatus: 'Pending',
+        regularizationApprovedBy: approverId, // Store the manager who should approve
       };
 
       // Add check-in and check-out times if provided
@@ -952,32 +993,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Send email notification to appropriate approver
       try {
-        const employee = await storage.getUserProfile(userId);
-        let approver = null;
-
-        // Check if employee is Manager or Project Management role
-        if (employee?.roleId) {
-          const employeeRole = await storage.getUserRole(employee.roleId);
-
-          // If Manager or Project Management, find Super Admin
-          if (employeeRole && (employeeRole.accessLevel === 'Manager' || employeeRole.level === 2)) {
-            const allEmployees = await storage.getAllUserProfiles();
-
-            for (const emp of allEmployees) {
-              if (emp.roleId && emp.id !== userId) {
-                const role = await storage.getUserRole(emp.roleId);
-                if (role && role.level === 1 && role.accessLevel === 'Admin') {
-                  approver = emp;
-                  break;
-                }
-              }
-            }
-          } else {
-            // For regular employees, use their direct manager
-            approver = employee?.managerId ? await storage.getUserProfile(employee.managerId) : null;
-          }
-        }
-
         if (employee && approver && approver.email) {
           await emailService.sendAttendanceRegularizationNotification(
             `${employee.firstName} ${employee.lastName}`,

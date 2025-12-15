@@ -47,10 +47,26 @@ export default function Approvals() {
     enabled: currentUser?.accessLevel === 'Manager' || currentUser?.accessLevel === 'Admin',
   });
 
-  const { data: pendingAttendance, isLoading: isLoadingAttendance } = useQuery<any[]>({
+  const { data: allAttendance, isLoading: isLoadingAttendance } = useQuery<any[]>({
     queryKey: ["/api/attendance"],
     enabled: currentUser?.accessLevel === 'Manager' || currentUser?.accessLevel === 'Admin',
   });
+
+  // Filter attendance records for the current manager
+  const pendingAttendance = allAttendance?.filter(att => {
+    // Show all for Admin
+    if (currentUser?.accessLevel === 'Admin') {
+      return true;
+    }
+    
+    // For managers, show only attendance from their subordinates
+    if (currentUser?.accessLevel === 'Manager') {
+      const employee = employees?.find(emp => emp.id === att.userId);
+      return employee?.managerId === currentUser?.id;
+    }
+    
+    return false;
+  }) || [];
 
   const { data: reimbursements = [], isLoading: isLoadingReimbursements } = useQuery<Reimbursement[]>({
     queryKey: ["/api/reimbursements"],
@@ -338,9 +354,23 @@ export default function Approvals() {
     return <Badge variant={variants[status] || "secondary"}>{status}</Badge>;
   };
 
-  const pendingRegularizations = pendingAttendance?.filter(
-    att => att.regularizationRequested && att.regularizationStatus === 'Pending'
-  ) || [];
+  const pendingRegularizations = pendingAttendance?.filter(att => {
+    if (!att.regularizationRequested || att.regularizationStatus !== 'Pending') {
+      return false;
+    }
+    
+    // Show all for Admin
+    if (currentUser?.accessLevel === 'Admin') {
+      return true;
+    }
+    
+    // For managers, show only regularizations assigned to them
+    if (currentUser?.accessLevel === 'Manager') {
+      return att.regularizationApprovedBy === currentUser?.id;
+    }
+    
+    return false;
+  }) || [];
 
   return (
     <div className="space-y-6">
