@@ -354,8 +354,15 @@ export default function Approvals() {
     return <Badge variant={variants[status] || "secondary"}>{status}</Badge>;
   };
 
-  const pendingRegularizations = allAttendance?.filter(att => {
+  // Filter pending regularizations - only show if employees data is loaded
+  const pendingRegularizations = (allAttendance && employees) ? allAttendance.filter(att => {
+    // Must have regularization requested and be pending
     if (!att.regularizationRequested || att.regularizationStatus !== 'Pending') {
+      return false;
+    }
+    
+    // Never show user's own regularizations in approvals
+    if (att.userId === currentUser?.id) {
       return false;
     }
     
@@ -364,7 +371,7 @@ export default function Approvals() {
       return true;
     }
     
-    // For managers, show only regularizations assigned to them
+    // For managers, show regularizations assigned to them or from their subordinates
     if (currentUser?.accessLevel === 'Manager') {
       // Check if this regularization is assigned to this manager
       if (att.regularizationApprovedBy === currentUser?.id) {
@@ -372,12 +379,12 @@ export default function Approvals() {
       }
       
       // Also check if the employee belongs to this manager (fallback for old records)
-      const employee = employees?.find(emp => emp.id === att.userId);
+      const employee = employees.find(emp => emp.id === att.userId);
       return employee?.managerId === currentUser?.id;
     }
     
     return false;
-  }) || [];
+  }) : [];
 
   return (
     <div className="space-y-6">
