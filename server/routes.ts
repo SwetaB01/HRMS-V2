@@ -706,10 +706,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const durationHours = parseFloat((durationMs / (1000 * 60 * 60)).toFixed(2));
         totalDuration = durationHours.toFixed(2);
 
-        // If user selected "Present" but worked less than 8 hours, set to "Half Day"
-        if (status === 'Present' && durationHours < 8) {
-          finalStatus = 'Half Day';
+        // Determine status based on hours worked
+        if (status === 'Present') {
+          if (durationHours >= 8) {
+            finalStatus = 'Present';
+          } else if (durationHours >= 4) {
+            finalStatus = 'Half Day';
+          } else {
+            finalStatus = 'Absent';
+          }
+        } else if (status === 'Half Day' && durationHours < 4) {
+          // If user selected "Half Day" but worked less than 4 hours, set to "Absent"
+          finalStatus = 'Absent';
         }
+      } else if ((checkInDate && !checkOutDate) || (!checkInDate && checkOutDate)) {
+        // Single punch - mark as Absent
+        finalStatus = 'Absent';
+        totalDuration = '0';
       }
 
       const attendance = await storage.createAttendance({
@@ -789,10 +802,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const durationHours = parseFloat((durationMs / (1000 * 60 * 60)).toFixed(2));
         totalDuration = durationHours.toFixed(2);
 
-        // If user selected "Present" but worked less than 8 hours, set to "Half Day"
-        if (status === 'Present' && durationHours < 8) {
-          finalStatus = 'Half Day';
+        // Determine status based on hours worked
+        if (status === 'Present') {
+          if (durationHours >= 8) {
+            finalStatus = 'Present';
+          } else if (durationHours >= 4) {
+            finalStatus = 'Half Day';
+          } else {
+            finalStatus = 'Absent';
+          }
+        } else if (status === 'Half Day' && durationHours < 4) {
+          // If user selected "Half Day" but worked less than 4 hours, set to "Absent"
+          finalStatus = 'Absent';
         }
+      } else if ((currentCheckIn && !currentCheckOut) || (!currentCheckIn && currentCheckOut)) {
+        // Single punch - mark as Absent
+        if (status === 'Present' || status === 'Half Day') {
+          finalStatus = 'Absent';
+        }
+        totalDuration = '0';
       }
 
       const updates: any = {};

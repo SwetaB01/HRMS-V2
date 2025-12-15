@@ -543,8 +543,15 @@ export class PostgresStorage implements IStorage {
     const durationMs = now.getTime() - checkInTime;
     const durationHours = parseFloat((durationMs / (1000 * 60 * 60)).toFixed(2));
 
-    // Set status to Present only if worked 8 hours or more
-    const status = durationHours >= 8 ? 'Present' : 'Half Day';
+    // Determine status based on hours worked
+    let status: string;
+    if (durationHours >= 8) {
+      status = 'Present';
+    } else if (durationHours >= 4) {
+      status = 'Half Day';
+    } else {
+      status = 'Absent';
+    }
 
     const [updated] = await db.update(attendance)
       .set({
