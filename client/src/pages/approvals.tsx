@@ -63,13 +63,13 @@ export default function Approvals() {
     if (currentUser?.accessLevel === 'Admin') {
       return true;
     }
-    
+
     // For managers, show only attendance from their subordinates
     if (currentUser?.accessLevel === 'Manager') {
       const employee = employees?.find(emp => emp.id === att.userId);
       return employee?.managerId === currentUser?.id;
     }
-    
+
     return false;
   }) || [];
 
@@ -306,7 +306,7 @@ export default function Approvals() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ comments }),
+        body: JSON.JSON.stringify({ comments }),
       });
 
       if (!response.ok) {
@@ -360,36 +360,41 @@ export default function Approvals() {
     if (!att.regularizationRequested || att.regularizationStatus !== 'Pending') {
       return false;
     }
-    
+
     // Never show user's own regularizations in approvals
     if (att.userId === currentUser?.id) {
       return false;
     }
-    
+
     // Show all for Admin
     if (currentUser?.accessLevel === 'Admin') {
       return true;
     }
-    
-    // For managers, show regularizations assigned to them OR from employees in their department
+
+    // For managers, show regularizations from their department or assigned to them
     if (currentUser?.accessLevel === 'Manager') {
-      // Primary check: regularization assigned to this manager
+      const employee = employees.find(emp => emp.id === att.userId);
+
+      if (!employee) {
+        return false;
+      }
+
+      // Check if regularization is assigned to this manager
       if (att.regularizationApprovedBy === currentUser?.id) {
         return true;
       }
-      
-      // Check if the employee is in the same department as this manager
-      const employee = employees.find(emp => emp.id === att.userId);
-      if (employee && currentUser.departmentId && employee.departmentId === currentUser.departmentId) {
+
+      // Check if employee is in the same department as this manager
+      if (currentUser.departmentId && employee.departmentId === currentUser.departmentId) {
         return true;
       }
-      
-      // Fallback: check if the employee's direct manager is this user
-      if (employee?.managerId === currentUser?.id) {
+
+      // Check if the employee's direct manager is this user
+      if (employee.managerId === currentUser?.id) {
         return true;
       }
     }
-    
+
     return false;
   }) : [];
 
