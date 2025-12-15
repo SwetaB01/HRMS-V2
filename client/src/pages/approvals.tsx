@@ -52,6 +52,11 @@ export default function Approvals() {
     enabled: currentUser?.accessLevel === 'Manager' || currentUser?.accessLevel === 'Admin',
   });
 
+  const { data: employees } = useQuery<any[]>({
+    queryKey: ["/api/employees"],
+    enabled: currentUser?.accessLevel !== 'Employee',
+  });
+
   // Filter attendance records for the current manager
   const pendingAttendance = allAttendance?.filter(att => {
     // Show all for Admin
@@ -100,11 +105,6 @@ export default function Approvals() {
 
   const { data: reimbursementTypes } = useQuery<ReimbursementType[]>({
     queryKey: ["/api/reimbursement-types"],
-  });
-
-  const { data: employees } = useQuery<any[]>({
-    queryKey: ["/api/employees"],
-    enabled: currentUser?.accessLevel !== 'Employee',
   });
 
   const getLeaveTypeName = (leaveTypeId: string | null) => {
