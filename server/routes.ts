@@ -706,17 +706,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const durationHours = parseFloat((durationMs / (1000 * 60 * 60)).toFixed(2));
         totalDuration = durationHours.toFixed(2);
 
-        // Determine status based on hours worked
-        if (status === 'Present') {
-          if (durationHours >= 8) {
-            finalStatus = 'Present';
-          } else if (durationHours >= 4) {
-            finalStatus = 'Half Day';
-          } else {
-            finalStatus = 'Absent';
-          }
-        } else if (status === 'Half Day' && durationHours < 4) {
-          // If user selected "Half Day" but worked less than 4 hours, set to "Absent"
+        // ALWAYS determine status based on hours worked, regardless of user selection
+        if (durationHours >= 8) {
+          finalStatus = 'Present';
+        } else if (durationHours >= 4) {
+          finalStatus = 'Half Day';
+        } else {
           finalStatus = 'Absent';
         }
       } else if ((checkInDate && !checkOutDate) || (!checkInDate && checkOutDate)) {
@@ -802,24 +797,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const durationHours = parseFloat((durationMs / (1000 * 60 * 60)).toFixed(2));
         totalDuration = durationHours.toFixed(2);
 
-        // Determine status based on hours worked
-        if (status === 'Present') {
-          if (durationHours >= 8) {
-            finalStatus = 'Present';
-          } else if (durationHours >= 4) {
-            finalStatus = 'Half Day';
-          } else {
-            finalStatus = 'Absent';
-          }
-        } else if (status === 'Half Day' && durationHours < 4) {
-          // If user selected "Half Day" but worked less than 4 hours, set to "Absent"
+        // ALWAYS determine status based on hours worked, regardless of what user selected
+        // Don't check "if (status === 'Present')" - apply logic unconditionally
+        if (durationHours >= 8) {
+          finalStatus = 'Present';
+        } else if (durationHours >= 4) {
+          finalStatus = 'Half Day';
+        } else {
           finalStatus = 'Absent';
         }
       } else if ((currentCheckIn && !currentCheckOut) || (!currentCheckIn && currentCheckOut)) {
         // Single punch - mark as Absent
-        if (status === 'Present' || status === 'Half Day') {
-          finalStatus = 'Absent';
-        }
+        finalStatus = 'Absent';
         totalDuration = '0';
       }
 
