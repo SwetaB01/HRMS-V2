@@ -371,19 +371,22 @@ export default function Approvals() {
       return true;
     }
     
-    // For managers, show regularizations assigned to them
+    // For managers, show regularizations assigned to them OR from employees in their department
     if (currentUser?.accessLevel === 'Manager') {
       // Primary check: regularization assigned to this manager
       if (att.regularizationApprovedBy === currentUser?.id) {
         return true;
       }
       
-      // Fallback: check if the employee belongs to this manager (for old records without regularizationApprovedBy)
-      if (!att.regularizationApprovedBy) {
-        const employee = employees.find(emp => emp.id === att.userId);
-        if (employee?.managerId === currentUser?.id) {
-          return true;
-        }
+      // Check if the employee is in the same department as this manager
+      const employee = employees.find(emp => emp.id === att.userId);
+      if (employee && currentUser.departmentId && employee.departmentId === currentUser.departmentId) {
+        return true;
+      }
+      
+      // Fallback: check if the employee's direct manager is this user
+      if (employee?.managerId === currentUser?.id) {
+        return true;
       }
     }
     
