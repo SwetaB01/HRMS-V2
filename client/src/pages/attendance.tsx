@@ -339,7 +339,14 @@ export default function Attendance() {
     }
   };
 
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (record: AttendanceType) => {
+    let displayStatus = record.status;
+    
+    // If there's only check-in but no check-out, show as Absent
+    if (record.checkIn && !record.checkOut && record.status !== 'On Leave') {
+      displayStatus = 'Absent';
+    }
+    
     const variants: Record<string, "default" | "secondary" | "destructive"> = {
       "Present": "default",
       "Absent": "destructive",
@@ -347,8 +354,9 @@ export default function Attendance() {
       "Half Day": "secondary",
       "Work From Home": "default",
       "Work from Client Location": "default",
+      "In Progress": "secondary",
     };
-    return <Badge variant={variants[status] || "secondary"}>{status}</Badge>;
+    return <Badge variant={variants[displayStatus] || "secondary"}>{displayStatus}</Badge>;
   };
 
   return (
@@ -571,7 +579,7 @@ export default function Attendance() {
                       <TableCell>{record.attendanceDate}</TableCell>
                       <TableCell>
                         <div className="flex flex-col gap-1">
-                          {getStatusBadge(record.status)}
+                          {getStatusBadge(record)}
                           {record.status === 'On Leave' && record.leaveTypeId && (
                             <span className="text-xs text-muted-foreground">
                               {getLeaveTypeName(record.leaveTypeId)}
