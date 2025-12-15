@@ -57,6 +57,8 @@ type AttendanceFormValues = z.infer<typeof attendanceFormSchema>;
 
 const regularizationFormSchema = z.object({
   reason: z.string().min(10, "Reason must be at least 10 characters"),
+  checkIn: z.string().optional(),
+  checkOut: z.string().optional(),
 });
 
 type RegularizationFormValues = z.infer<typeof regularizationFormSchema>;
@@ -101,6 +103,8 @@ export default function Attendance() {
     resolver: zodResolver(regularizationFormSchema),
     defaultValues: {
       reason: "",
+      checkIn: "",
+      checkOut: "",
     },
   });
 
@@ -188,12 +192,21 @@ export default function Attendance() {
   });
 
   const regularizationMutation = useMutation({
-    mutationFn: async (data: RegularizationFormValues & { id: string }) => {
+    mutationFn: async (data: RegularizationFormValues & { id: string; attendanceDate: string }) => {
+      const payload: any = { reason: data.reason };
+      
+      if (data.checkIn) {
+        payload.checkIn = new Date(`${data.attendanceDate}T${data.checkIn}:00`).toISOString();
+      }
+      if (data.checkOut) {
+        payload.checkOut = new Date(`${data.attendanceDate}T${data.checkOut}:00`).toISOString();
+      }
+
       const response = await fetch(`/api/attendance/${data.id}/regularize`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ reason: data.reason }),
+        body: JSON.stringify(payload),
       });
 
       if (!response.ok) {
@@ -279,7 +292,11 @@ export default function Attendance() {
 
   const onRegularizationSubmit = (data: RegularizationFormValues) => {
     if (regularizingRecord) {
-      regularizationMutation.mutate({ ...data, id: regularizingRecord.id });
+      regularizationMutation.mutate({ 
+        ...data, 
+        id: regularizingRecord.id,
+        attendanceDate: regularizingRecord.attendanceDate
+      });
     }
   };
 
@@ -685,6 +702,32 @@ export default function Attendance() {
                         placeholder="Explain why you need to regularize this attendance..."
                         {...field}
                       />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={regularizationForm.control}
+                name="checkIn"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Check In Time (Optional)</FormLabel>
+                    <FormControl>
+                      <Input type="time" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={regularizationForm.control}
+                name="checkOut"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Check Out Time (Optional)</FormLabel>
+                    <FormControl>
+                      <Input type="time" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

@@ -906,17 +906,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.session.userId!;
       const { id } = req.params;
-      const { reason } = req.body;
+      const { reason, checkIn, checkOut } = req.body;
 
       if (!reason) {
         return res.status(400).json({ message: "Reason is required" });
       }
 
-      const attendance = await storage.updateAttendance(id, {
+      const updates: any = {
         regularizationRequested: true,
         regularizationReason: reason,
         regularizationStatus: 'Pending',
-      });
+      };
+
+      // Add check-in and check-out times if provided
+      if (checkIn !== undefined) {
+        updates.checkIn = checkIn ? new Date(checkIn) : null;
+      }
+      if (checkOut !== undefined) {
+        updates.checkOut = checkOut ? new Date(checkOut) : null;
+      }
+
+      // Calculate duration if both times are provided
+      if (checkIn && checkOut) {
+        const checkInDate = new Date(checkIn);
+        const checkOutDate = new Date(checkOut);
+        const durationMs = checkOutDate.getTime() - checkInDate.getTime();
+        const durationHours = parseFloat((durationMs / (1000 * 60 * 60)).toFixed(2));
+        updates.totalDuration = durationHours.toFixed(2);
+
+        // Determine status based on hours worked
+        if (durationHours >= 8) {
+          updates.status = 'Present';
+        } else if (durationHours >= 4 && durationHours < 8) {
+          updates.status = 'Half Day';
+        } else {
+          updates.status = 'Absent';
+        }
+      }
+
+      const attendance = await storage.updateAttendance(id, updates);
 
       if (!attendance) {
         return res.status(404).json({ message: "Attendance record not found" });
