@@ -978,7 +978,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log('Final approver assignment:', {
         approverId,
-        approverName: approver ? `${approver.firstName} ${approver.lastName}` : 'None'
+        approverName: approver ? `${approver.firstName} ${approver.lastName}` : 'None',
+        attendanceId: id
       });
 
       const updates: any = {
@@ -1019,6 +1020,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!attendance) {
         return res.status(404).json({ message: "Attendance record not found" });
       }
+
+      console.log('Attendance regularization updated successfully:', {
+        attendanceId: attendance.id,
+        userId: attendance.userId,
+        regularizationStatus: attendance.regularizationStatus,
+        regularizationApprovedBy: attendance.regularizationApprovedBy,
+        regularizationRequested: attendance.regularizationRequested
+      });
 
       // Send email notification to appropriate approver
       try {

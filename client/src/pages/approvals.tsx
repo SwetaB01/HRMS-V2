@@ -375,12 +375,6 @@ export default function Approvals() {
     if (currentUser?.accessLevel === 'Manager') {
       // Primary check: regularization assigned to this manager
       if (att.regularizationApprovedBy === currentUser?.id) {
-        console.log('Found regularization assigned to manager:', {
-          attendanceId: att.id,
-          userId: att.userId,
-          managerId: att.regularizationApprovedBy,
-          currentUserId: currentUser?.id
-        });
         return true;
       }
       
@@ -388,12 +382,6 @@ export default function Approvals() {
       if (!att.regularizationApprovedBy) {
         const employee = employees.find(emp => emp.id === att.userId);
         if (employee?.managerId === currentUser?.id) {
-          console.log('Found regularization from subordinate (no assigned manager):', {
-            attendanceId: att.id,
-            userId: att.userId,
-            employeeManagerId: employee.managerId,
-            currentUserId: currentUser?.id
-          });
           return true;
         }
       }
@@ -401,19 +389,6 @@ export default function Approvals() {
     
     return false;
   }) : [];
-
-  console.log('Pending regularizations for manager:', {
-    userId: currentUser?.id,
-    accessLevel: currentUser?.accessLevel,
-    totalAttendance: allAttendance?.length,
-    pendingCount: pendingRegularizations.length,
-    pending: pendingRegularizations.map(att => ({
-      id: att.id,
-      userId: att.userId,
-      date: att.attendanceDate,
-      approvedBy: att.regularizationApprovedBy
-    }))
-  });
 
   return (
     <div className="space-y-6">
