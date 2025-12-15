@@ -371,39 +371,16 @@ export default function Approvals() {
       return true;
     }
 
-    // For managers, show regularizations from their department or assigned to them
+    // For managers, show regularizations assigned to them
     if (currentUser?.accessLevel === 'Manager') {
-      const employee = employees.find(emp => emp.id === att.userId);
-
-      if (!employee) {
-        return false;
-      }
-
-      // Check if regularization is specifically assigned to this manager
+      // Primary check: regularization assigned to this manager
       if (att.regularizationApprovedBy === currentUser?.id) {
         return true;
       }
-
-      // If regularization has no assigned approver (null), check department/manager relationship
-      if (!att.regularizationApprovedBy) {
-        // Check if employee is in the same department as this manager
-        if (currentUser.departmentId && employee.departmentId === currentUser.departmentId) {
-          return true;
-        }
-
-        // Check if the employee's direct manager is this user
-        if (employee.managerId === currentUser?.id) {
-          return true;
-        }
-      }
-
-      // Also show if employee is a direct report even if assigned to someone else
-      if (employee.managerId === currentUser?.id) {
-        return true;
-      }
-
-      // Also show if employee is in same department
-      if (currentUser.departmentId && employee.departmentId === currentUser.departmentId) {
+      
+      // Secondary check: employee is in the same department (fallback for old records)
+      const employee = employees.find(emp => emp.id === att.userId);
+      if (employee && currentUser.departmentId && employee.departmentId === currentUser.departmentId) {
         return true;
       }
     }
