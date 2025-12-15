@@ -709,7 +709,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // ALWAYS determine status based on hours worked, regardless of user selection
         if (durationHours >= 8) {
           finalStatus = 'Present';
-        } else if (durationHours >= 4) {
+        } else if (durationHours >= 4 && durationHours < 8) {
           finalStatus = 'Half Day';
         } else {
           finalStatus = 'Absent';
@@ -801,7 +801,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Don't check "if (status === 'Present')" - apply logic unconditionally
         if (durationHours >= 8) {
           finalStatus = 'Present';
-        } else if (durationHours >= 4) {
+        } else if (durationHours >= 4 && durationHours < 8) {
           finalStatus = 'Half Day';
         } else {
           finalStatus = 'Absent';

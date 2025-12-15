@@ -547,7 +547,7 @@ export class PostgresStorage implements IStorage {
     let status: string;
     if (durationHours >= 8) {
       status = 'Present';
-    } else if (durationHours >= 4) {
+    } else if (durationHours >= 4 && durationHours < 8) {
       status = 'Half Day';
     } else {
       status = 'Absent';
