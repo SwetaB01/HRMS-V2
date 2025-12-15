@@ -973,6 +973,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
             managerId: approverId,
             managerName: approver ? `${approver.firstName} ${approver.lastName}` : 'None'
           });
+
+          // If no direct manager, find a manager in the same department
+          if (!approverId && employee.departmentId) {
+            const allEmployees = await storage.getAllUserProfiles();
+            for (const emp of allEmployees) {
+              if (emp.roleId && emp.id !== attendanceRecord.userId && emp.departmentId === employee.departmentId) {
+                const role = await storage.getUserRole(emp.roleId);
+                if (role && role.accessLevel === 'Manager') {
+                  approverId = emp.id;
+                  approver = emp;
+                  console.log('Found department manager approver:', {
+                    approverId: emp.id,
+                    approverName: `${emp.firstName} ${emp.lastName}`
+                  });
+                  break;
+                }
+              }
+            }
+          }
+
+          // If still no approver, find a Super Admin
+          if (!approverId) {
+            const allEmployees = await storage.getAllUserProfiles();
+            for (const emp of allEmployees) {
+              if (emp.roleId && emp.id !== attendanceRecord.userId) {
+                const role = await storage.getUserRole(emp.roleId);
+                if (role && role.level === 1 && role.accessLevel === 'Admin') {
+                  approverId = emp.id;
+                  approver = emp;
+                  console.log('Fallback to Super Admin approver:', {
+                    approverId: emp.id,
+                    approverName: `${emp.firstName} ${emp.lastName}`
+                  });
+                  break;
+                }
+              }
+            }
+          }
         }
       }
 

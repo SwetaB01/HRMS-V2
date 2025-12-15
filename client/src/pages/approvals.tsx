@@ -366,7 +366,7 @@ export default function Approvals() {
       return false;
     }
 
-    // Show all for Admin
+    // Show all pending regularizations for Admin (regardless of who they are assigned to)
     if (currentUser?.accessLevel === 'Admin') {
       return true;
     }
@@ -379,18 +379,31 @@ export default function Approvals() {
         return false;
       }
 
-      // Check if regularization is assigned to this manager
+      // Check if regularization is specifically assigned to this manager
       if (att.regularizationApprovedBy === currentUser?.id) {
         return true;
       }
 
-      // Check if employee is in the same department as this manager
-      if (currentUser.departmentId && employee.departmentId === currentUser.departmentId) {
+      // If regularization has no assigned approver (null), check department/manager relationship
+      if (!att.regularizationApprovedBy) {
+        // Check if employee is in the same department as this manager
+        if (currentUser.departmentId && employee.departmentId === currentUser.departmentId) {
+          return true;
+        }
+
+        // Check if the employee's direct manager is this user
+        if (employee.managerId === currentUser?.id) {
+          return true;
+        }
+      }
+
+      // Also show if employee is a direct report even if assigned to someone else
+      if (employee.managerId === currentUser?.id) {
         return true;
       }
 
-      // Check if the employee's direct manager is this user
-      if (employee.managerId === currentUser?.id) {
+      // Also show if employee is in same department
+      if (currentUser.departmentId && employee.departmentId === currentUser.departmentId) {
         return true;
       }
     }
