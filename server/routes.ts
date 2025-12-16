@@ -995,15 +995,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
           }
         } else {
-          // For regular employees, use their direct manager
-          approverId = employee.managerId;
-          approver = employee.managerId ? await storage.getUserProfile(employee.managerId) : null;
-          console.log('Using direct manager:', {
-            managerId: approverId,
-            managerName: approver ? `${approver.firstName} ${approver.lastName}` : 'None'
-          });
+          // For regular employees, FIRST use their assigned direct manager
+          if (employee.managerId) {
+            approverId = employee.managerId;
+            approver = await storage.getUserProfile(employee.managerId);
+            console.log('Using assigned direct manager:', {
+              managerId: approverId,
+              managerName: approver ? `${approver.firstName} ${approver.lastName}` : 'Unknown'
+            });
+          }
 
-          // If no direct manager, find a manager in the same department
+          // If no direct manager assigned, find a manager in the same department
           if (!approverId && employee.departmentId) {
             const allEmployees = await storage.getAllUserProfiles();
             for (const emp of allEmployees) {
