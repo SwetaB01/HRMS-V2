@@ -199,15 +199,15 @@ export default function Reimbursements() {
           </DialogHeader>
           {viewAttachment && (
             <div className="mt-4">
-              {viewAttachment.startsWith('data:application/pdf') ? (
+              {viewAttachment.endsWith('.pdf') ? (
                 <iframe
-                  src={viewAttachment}
+                  src={`/api/attachments/${viewAttachment}`}
                   className="w-full h-[600px] border rounded"
                   title="PDF Preview"
                 />
               ) : (
                 <img
-                  src={viewAttachment}
+                  src={`/api/attachments/${viewAttachment}`}
                   alt="Reimbursement attachment"
                   className="w-full h-auto max-h-[600px] object-contain"
                 />

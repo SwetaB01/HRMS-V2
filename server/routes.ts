@@ -2181,6 +2181,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Serve uploaded attachment files
+  app.get("/api/attachments/:filename", requireAuth, async (req, res) => {
+    try {
+      const { filename } = req.params;
+      const filePath = path.join(process.cwd(), 'attached_assets', filename);
+      
+      // Check if file exists
+      const fs = await import('fs');
+      if (!fs.existsSync(filePath)) {
+        return res.status(404).json({ message: "Attachment not found" });
+      }
+      
+      // Send the file
+      res.sendFile(filePath);
+    } catch (error) {
+      console.error('Error serving attachment:', error);
+      res.status(500).json({ message: "Failed to load attachment" });
+    }
+  });
+
   // Reimbursement Routes
   app.get("/api/reimbursements", requireAuth, async (req, res) => {
     try {

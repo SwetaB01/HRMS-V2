@@ -952,7 +952,19 @@ export default function Approvals() {
           </DialogHeader>
           <div className="flex justify-center items-center">
             {viewAttachment ? (
-              <img src={viewAttachment} alt="Attachment Preview" className="max-w-full max-h-[70vh] object-contain" />
+              viewAttachment.endsWith('.pdf') ? (
+                <iframe
+                  src={`/api/attachments/${viewAttachment}`}
+                  className="w-full h-[600px] border rounded"
+                  title="PDF Preview"
+                />
+              ) : (
+                <img
+                  src={`/api/attachments/${viewAttachment}`}
+                  alt="Attachment Preview"
+                  className="max-w-full max-h-[70vh] object-contain"
+                />
+              )
             ) : (
               <p>No attachment available.</p>
             )}
