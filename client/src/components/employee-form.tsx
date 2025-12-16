@@ -69,6 +69,7 @@ const employeeFormSchema = z.object({
   photo: z.string().optional(),
   departmentId: z.string().optional(),
   roleId: z.string().optional(),
+  managerId: z.string().optional(), // Added managerId
 });
 
 type EmployeeFormData = z.infer<typeof employeeFormSchema>;
@@ -77,6 +78,18 @@ interface EmployeeFormProps {
   employee?: UserProfile | null;
   onSuccess: () => void;
 }
+
+// Helper to get department name from ID
+const getDepartmentName = (departments: Department[] | undefined, departmentId: string | undefined): string | undefined => {
+  return departments?.find(dept => dept.id === departmentId)?.name;
+};
+
+// Helper to get employee name from ID
+const getEmployeeName = (employees: UserProfile[] | undefined, employeeId: string | undefined): string | undefined => {
+  if (!employeeId) return undefined;
+  const employee = employees?.find(emp => emp.id === employeeId);
+  return employee ? `${employee.firstName} ${employee.lastName}` : undefined;
+};
 
 // Bank details form schema
 const bankDetailsFormSchema = z.object({
@@ -119,6 +132,12 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
     queryKey: ["/api/salary-components"],
   });
 
+  const { data: employees } = useQuery<UserProfile[]>({
+    queryKey: ["/api/employees"],
+  });
+
+  const { data: currentUser, isLoading: isLoadingUser } = useQuery<{ id: string, role: string }>(["/api/current-user"]);
+
   // Fetch bank details for existing employee
   const { data: bankDetails, isLoading: isLoadingBankDetails } = useQuery<BankDetails[]>({
     queryKey: ["/api/employees", employee?.id, "bank-details"],
@@ -141,7 +160,7 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
 
   const handleBankDetailsSubmit = async (data: BankDetailsFormData) => {
     if (!employee?.id) return;
-    
+
     setSavingBankDetails(true);
     try {
       const payload = {
@@ -238,6 +257,7 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
       photo: employee?.photo || "",
       departmentId: employee?.departmentId || "",
       roleId: employee?.roleId || "",
+      managerId: employee?.managerId || "", // Initialize managerId
     },
   });
 
@@ -285,6 +305,7 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
       if (submitData.middleName === "") submitData.middleName = null;
       if (submitData.departmentId === "") submitData.departmentId = null;
       if (submitData.roleId === "") submitData.roleId = null;
+      if (submitData.managerId === "") submitData.managerId = null; // Handle empty managerId
 
       const endpoint = employee
         ? `/api/employees/${employee.id}`
@@ -315,7 +336,7 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
       // If creating new employee and salary components are defined, assign them
       if (!employee && salaryComponents.length > 0) {
         const today = new Date().toISOString().split('T')[0];
-        
+
         for (const component of salaryComponents) {
           if (component.componentId && component.amount) {
             try {
@@ -343,6 +364,24 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
               console.error('Error assigning salary component:', error);
             }
           }
+        }
+      }
+
+      // Assign manager if the current user is an admin and is assigning a manager
+      if (currentUser?.role === "Admin" && savedEmployee.id && data.managerId) {
+        try {
+          await fetch(`/api/employees/${savedEmployee.id}/assign-manager`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ managerId: data.managerId }),
+          });
+        } catch (error: any) {
+          console.error("Failed to assign manager:", error);
+          toast({
+            title: "Error",
+            description: `Failed to assign manager: ${error.message}`,
+            variant: "destructive",
+          });
         }
       }
 
@@ -696,6 +735,45 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
           />
         </div>
 
+        {/* Manager Assignment Field - Only visible if current user is Admin */}
+        {currentUser?.role === "Admin" && (
+          <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
+            <FormField
+              control={form.control}
+              name="managerId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Assign Manager</FormLabel>
+                  <Select
+                    onValueChange={field.onChange}
+                    value={field.value || undefined}
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select manager" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {employees
+                        ?.filter(emp => emp.userType === "Manager" || emp.userType === "Admin") // Filter for potential managers
+                        .map((manager) => (
+                          <SelectItem key={manager.id} value={manager.id}>
+                            {manager.firstName} {manager.lastName}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                  <FormDescription>
+                    Select an employee to assign as the manager for this employee.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+        )}
+
+
         {!employee && (
           <div className="space-y-4 border-t pt-6">
             <div className="flex items-center justify-between">
@@ -797,10 +875,10 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
               </div>
               <Dialog open={bankDialogOpen} onOpenChange={setBankDialogOpen}>
                 <DialogTrigger asChild>
-                  <Button 
-                    type="button" 
-                    variant="outline" 
-                    size="sm" 
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
                     onClick={openAddBankDialog}
                     data-testid="button-add-bank-details-admin"
                   >
@@ -814,7 +892,7 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
                       {editingBankDetails ? "Edit Bank Details" : "Add Bank Account"}
                     </DialogTitle>
                     <DialogDescription>
-                      {editingBankDetails 
+                      {editingBankDetails
                         ? "Update bank account information."
                         : "Add a new bank account for this employee."}
                     </DialogDescription>
@@ -828,10 +906,10 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
                           <FormItem>
                             <FormLabel>Account Holder Name *</FormLabel>
                             <FormControl>
-                              <Input 
-                                placeholder="Full name as per bank records" 
+                              <Input
+                                placeholder="Full name as per bank records"
                                 data-testid="input-account-holder-admin"
-                                {...field} 
+                                {...field}
                               />
                             </FormControl>
                             <FormMessage />
@@ -846,10 +924,10 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
                           <FormItem>
                             <FormLabel>Bank Name *</FormLabel>
                             <FormControl>
-                              <Input 
-                                placeholder="e.g., State Bank of India" 
+                              <Input
+                                placeholder="e.g., State Bank of India"
                                 data-testid="input-bank-name-admin"
-                                {...field} 
+                                {...field}
                               />
                             </FormControl>
                             <FormMessage />
@@ -864,10 +942,10 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
                           <FormItem>
                             <FormLabel>Branch Name</FormLabel>
                             <FormControl>
-                              <Input 
-                                placeholder="e.g., Jaipur Main Branch" 
+                              <Input
+                                placeholder="e.g., Jaipur Main Branch"
                                 data-testid="input-branch-name-admin"
-                                {...field} 
+                                {...field}
                               />
                             </FormControl>
                             <FormMessage />
@@ -882,11 +960,11 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
                           <FormItem>
                             <FormLabel>Account Number *</FormLabel>
                             <FormControl>
-                              <Input 
+                              <Input
                                 type="password"
-                                placeholder="Enter account number" 
+                                placeholder="Enter account number"
                                 data-testid="input-account-number-admin"
-                                {...field} 
+                                {...field}
                               />
                             </FormControl>
                             <FormMessage />
@@ -901,10 +979,10 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
                           <FormItem>
                             <FormLabel>Confirm Account Number *</FormLabel>
                             <FormControl>
-                              <Input 
-                                placeholder="Re-enter account number" 
+                              <Input
+                                placeholder="Re-enter account number"
                                 data-testid="input-confirm-account-number-admin"
-                                {...field} 
+                                {...field}
                               />
                             </FormControl>
                             <FormMessage />
@@ -919,8 +997,8 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
                           <FormItem>
                             <FormLabel>IFSC Code *</FormLabel>
                             <FormControl>
-                              <Input 
-                                placeholder="e.g., SBIN0001234" 
+                              <Input
+                                placeholder="e.g., SBIN0001234"
                                 className="uppercase"
                                 data-testid="input-ifsc-code-admin"
                                 {...field}
@@ -956,9 +1034,9 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
                       />
 
                       <div className="flex justify-end gap-2 pt-4">
-                        <Button 
-                          type="button" 
-                          variant="outline" 
+                        <Button
+                          type="button"
+                          variant="outline"
                           onClick={() => {
                             setBankDialogOpen(false);
                             setEditingBankDetails(null);
@@ -983,8 +1061,8 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
             ) : bankDetails && bankDetails.length > 0 ? (
               <div className="space-y-3">
                 {bankDetails.map((details) => (
-                  <div 
-                    key={details.id} 
+                  <div
+                    key={details.id}
                     className="flex items-center justify-between p-3 rounded-md border"
                     data-testid={`card-bank-details-admin-${details.id}`}
                   >
@@ -1004,9 +1082,9 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
                         </p>
                       </div>
                     </div>
-                    <Button 
+                    <Button
                       type="button"
-                      variant="ghost" 
+                      variant="ghost"
                       size="icon"
                       onClick={() => openEditBankDialog(details)}
                       data-testid={`button-edit-bank-admin-${details.id}`}
