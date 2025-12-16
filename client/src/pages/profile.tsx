@@ -38,7 +38,7 @@ import {
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { IndianRupee, Calendar, CreditCard, Plus, Building, Edit2, Users } from "lucide-react";
+import { IndianRupee, Calendar, CreditCard, Plus, Building, Edit2, Users, Shield } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import {
   Dialog,
@@ -111,22 +111,36 @@ type BankDetailsFormData = z.infer<typeof bankDetailsFormSchema>;
 
 export default function ProfilePage() {
   const [isLoading, setIsLoading] = useState(false);
-  const [currentUser, setCurrentUser] = useState<any>(null);
   const [bankDialogOpen, setBankDialogOpen] = useState(false);
   const [editingBankDetails, setEditingBankDetails] = useState<BankDetails | null>(null);
   const [savingBankDetails, setSavingBankDetails] = useState(false);
   const { toast } = useToast();
 
+  // Fetch user data first
+  const { data: user, isLoading: isLoadingUser } = useQuery<any>({
+    queryKey: ["/api/auth/me"],
+  });
+
+  // Fetch departments data
+  const { data: departments } = useQuery<Department[]>({
+    queryKey: ["/api/departments"],
+  });
+
+  // Fetch employees data
+  const { data: employees } = useQuery<any[]>({
+    queryKey: ["/api/employees"],
+  });
+
   // Fetch employee's own compensation data
   const { data: compensationData, isLoading: isLoadingCompensation } = useQuery<CompensationData>({
     queryKey: ["/api/my-compensation"],
-    enabled: !!currentUser?.id,
+    enabled: !!user?.id,
   });
 
   // Fetch employee's bank details
   const { data: bankDetails, isLoading: isLoadingBankDetails } = useQuery<BankDetails[]>({
     queryKey: ["/api/my-bank-details"],
-    enabled: !!currentUser?.id,
+    enabled: !!user?.id,
   });
 
   const bankForm = useForm<BankDetailsFormData>({
@@ -204,7 +218,7 @@ export default function ProfilePage() {
   const openAddBankDialog = () => {
     setEditingBankDetails(null);
     bankForm.reset({
-      accountHolderName: currentUser?.firstName ? `${currentUser.firstName} ${currentUser.lastName || ''}`.trim() : "",
+      accountHolderName: user?.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : "",
       accountNumber: "",
       confirmAccountNumber: "",
       bankName: "",
@@ -228,21 +242,6 @@ export default function ProfilePage() {
     },
   });
 
-  // Fetch user data
-  const { data: user, isLoading: isLoadingUser } = useQuery<UserProfile>({
-    queryKey: ["/api/auth/me"],
-  });
-
-  // Fetch departments data
-  const { data: departments } = useQuery<Department[]>({
-    queryKey: ["/api/departments"],
-  });
-
-  // Fetch employees data
-  const { data: employees } = useQuery<Employee[]>({
-    queryKey: ["/api/employees"],
-  });
-
   // Helper function to get department name
   const getDepartmentName = (departmentId: string | null | undefined) => {
     if (!departmentId || !departments) return "Not Assigned";
@@ -258,30 +257,20 @@ export default function ProfilePage() {
   };
 
   useEffect(() => {
-    const user = JSON.parse(localStorage.getItem('currentUser') || '{}');
-    setCurrentUser(user);
-
-    if (user.id) {
-      fetch(`/api/employees/${user.id}`)
-        .then(res => res.json())
-        .then(data => {
-          form.reset({
-            street: data.street || "",
-            city: data.city || "",
-            state: data.state || "",
-            country: data.country || "",
-            language: data.language || "English",
-            timezone: data.timezone || "Asia/Kolkata",
-          });
-        })
-        .catch(err => {
-          console.error('Failed to load profile:', err);
-        });
+    if (user?.id) {
+      form.reset({
+        street: user.street || "",
+        city: user.city || "",
+        state: user.state || "",
+        country: user.country || "",
+        language: user.language || "English",
+        timezone: user.timezone || "Asia/Kolkata",
+      });
     }
-  }, [form]);
+  }, [user, form]);
 
   const handleSubmit = async (data: ProfileFormData) => {
-    if (!currentUser?.id) {
+    if (!user?.id) {
       toast({
         title: "Error",
         description: "User not found",
@@ -292,7 +281,7 @@ export default function ProfilePage() {
 
     setIsLoading(true);
     try {
-      const response = await fetch(`/api/employees/${currentUser.id}`, {
+      const response = await fetch(`/api/employees/${user.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
@@ -302,9 +291,7 @@ export default function ProfilePage() {
         throw new Error('Failed to update profile');
       }
 
-      const updatedUser = await response.json();
-      localStorage.setItem('currentUser', JSON.stringify(updatedUser));
-      setCurrentUser(updatedUser);
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
 
       toast({
         title: "Success",
