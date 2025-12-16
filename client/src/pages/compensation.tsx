@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Pencil, Trash2 } from "lucide-react";
+import { Plus, Pencil, Trash2, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -144,7 +144,38 @@ export default function CompensationPage() {
     },
   });
 
-  const deleteComponentMutation = useMutation({
+  const removeFromAllEmployees = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await fetch(`/api/salary-components/${id}/remove-from-all`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to remove component from employees');
+      }
+
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/salary-components'] });
+      toast({
+        title: "Success",
+        description: data.message,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+
+  const deleteComponent = useMutation({
     mutationFn: async (id: string) => {
       const response = await fetch(`/api/salary-components/${id}`, {
         method: "DELETE",
@@ -283,10 +314,20 @@ export default function CompensationPage() {
                         variant="ghost"
                         size="sm"
                         onClick={() => {
-                          if (confirm("Are you sure you want to delete this component?")) {
-                            deleteComponentMutation.mutate(component.id);
+                          if (confirm('Remove this component from all employees? This will delete it from all employee compensation records.')) {
+                            removeFromAllEmployees.mutate(component.id);
                           }
                         }}
+                        title="Remove from all employees"
+                      >
+                        <UserX className="h-4 w-4 mr-1" />
+                        Remove from All
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => deleteComponent.mutate(component.id)}
+                        title="Delete component (only if not in use)"
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>

@@ -2718,9 +2718,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Remove salary component from all employees
+  app.post("/api/salary-components/:id/remove-from-all", requireAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      // Get all employees
+      const allEmployees = await storage.getAllUserProfiles();
+      let removedCount = 0;
+      
+      for (const employee of allEmployees) {
+        const compensation = await storage.getEmployeeCompensation(employee.id);
+        const componentToRemove = compensation.find(comp => comp.componentId === id);
+        
+        if (componentToRemove) {
+          await storage.deleteEmployeeCompensation(componentToRemove.id);
+          removedCount++;
+        }
+      }
+      
+      res.json({ 
+        message: `Removed component from ${removedCount} employee(s)`,
+        count: removedCount
+      });
+    } catch (error: any) {
+      console.error('Error removing component from employees:', error);
+      res.status(500).json({ message: error.message || "Failed to remove component from employees" });
+    }
+  });
+
   app.delete("/api/salary-components/:id", requireAdmin, async (req, res) => {
     try {
       const { id } = req.params;
+      
+      // Check if this component is being used in any employee compensation
+      const allEmployees = await storage.getAllUserProfiles();
+      let isInUse = false;
+      let employeesUsingComponent: string[] = [];
+      
+      for (const employee of allEmployees) {
+        const compensation = await storage.getEmployeeCompensation(employee.id);
+        if (compensation.some(comp => comp.componentId === id)) {
+          isInUse = true;
+          employeesUsingComponent.push(`${employee.firstName} ${employee.lastName}`);
+        }
+      }
+      
+      if (isInUse) {
+        return res.status(400).json({ 
+          message: `Cannot delete this salary component. It is currently assigned to ${employeesUsingComponent.length} employee(s): ${employeesUsingComponent.slice(0, 3).join(', ')}${employeesUsingComponent.length > 3 ? '...' : ''}. Please remove it from all employees first or use the "Remove from All" option.`,
+          employeesCount: employeesUsingComponent.length
+        });
+      }
+      
       await storage.deleteSalaryComponent(id);
       res.status(204).send();
     } catch (error: any) {
