@@ -112,12 +112,6 @@ export default function ReimbursementApprovals() {
   const handleReject = async () => {
     if (!selectedReimbursement || !comments.trim()) return;
     
-    // Check if attachment exists
-    if (!selectedReimbursement.attachment) {
-      alert('Cannot reject: No attachment found. Employee must upload a bill/receipt first.');
-      return;
-    }
-    
     setIsSubmitting(true);
     try {
       const response = await fetch(`/api/reimbursements/${selectedReimbursement.id}/reject`, {

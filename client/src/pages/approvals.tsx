@@ -304,18 +304,7 @@ export default function Approvals() {
 
     setIsSubmitting(true);
     try {
-      // Determine the correct rejection endpoint based on the current status or user role
-      let endpoint;
-      if (currentUser?.accessLevel === 'Manager') {
-        endpoint = `/api/reimbursements/${selectedReimbursement.id}/reject-manager`;
-      } else if (currentUser?.accessLevel === 'Accountant') {
-        endpoint = `/api/reimbursements/${selectedReimbursement.id}/reject-accountant`;
-      } else {
-        // Fallback or error if role is not defined for rejection
-        throw new Error("Unauthorized to reject reimbursement.");
-      }
-
-      const response = await fetch(endpoint, {
+      const response = await fetch(`/api/reimbursements/${selectedReimbursement.id}/reject`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
