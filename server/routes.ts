@@ -5,6 +5,8 @@ import { insertUserProfileSchema, insertLeaveSchema, insertHolidaySchema, insert
 import bcrypt from "bcryptjs";
 import { emailService } from "./email";
 import session from "express-session";
+import multer from "multer";
+import path from "path";
 
 // Simple in-memory session store (for production, use Redis or database-backed store)
 import MemoryStore from 'memorystore';
@@ -19,6 +21,33 @@ declare module 'express-session' {
 const SessionStore = MemoryStore(session);
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Configure multer for file uploads
+  const storage_multer = multer.diskStorage({
+    destination: function (req, file, cb) {
+      cb(null, 'attached_assets/');
+    },
+    filename: function (req, file, cb) {
+      const uniqueSuffix = Date.now() + '_' + Math.round(Math.random() * 1E9);
+      cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
+    }
+  });
+
+  const upload = multer({ 
+    storage: storage_multer,
+    limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
+    fileFilter: function (req, file, cb) {
+      const allowedTypes = /jpeg|jpg|png|pdf/;
+      const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
+      const mimetype = allowedTypes.test(file.mimetype);
+      
+      if (mimetype && extname) {
+        return cb(null, true);
+      } else {
+        cb(new Error('Only .png, .jpg, .jpeg and .pdf files are allowed!'));
+      }
+    }
+  });
+
   // Setup session middleware
   app.use(session({
     secret: process.env.SESSION_SECRET || 'midcai-hrms-secret-key-change-in-production',
@@ -2208,10 +2237,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/reimbursements", requireAuth, async (req, res) => {
+  app.post("/api/reimbursements", requireAuth, upload.single('attachment'), async (req, res) => {
     try {
       const userId = req.session.userId!;
-      const { userId: _, ...reimbursementData } = req.body; // Remove userId from body if present
+      
+      // Extract data from form fields
+      const reimbursementData = {
+        reimbursementTypeId: req.body.reimbursementTypeId,
+        date: req.body.date,
+        amount: req.body.amount,
+        category: req.body.category,
+        attachment: req.file ? req.file.filename : null, // Store the uploaded file name
+        status: 'Pending',
+      };
 
       // Get employee's manager
       const employee = await storage.getUserProfile(userId);
