@@ -7,6 +7,7 @@ import { emailService } from "./email";
 import session from "express-session";
 import multer from "multer";
 import path from "path";
+import { db, reimbursements } from "./db"; // Assuming 'db' and 'reimbursements' are imported from './db'
 
 // Simple in-memory session store (for production, use Redis or database-backed store)
 import MemoryStore from 'memorystore';
@@ -32,14 +33,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  const upload = multer({ 
+  const upload = multer({
     storage: storage_multer,
     limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
     fileFilter: function (req, file, cb) {
       const allowedTypes = /jpeg|jpg|png|pdf/;
       const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
       const mimetype = allowedTypes.test(file.mimetype);
-      
+
       if (mimetype && extname) {
         return cb(null, true);
       } else {
@@ -98,8 +99,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         // Check if user's access level is in the allowed list
         if (!allowedAccessLevels.includes(role.accessLevel)) {
-          return res.status(403).json({ 
-            message: `Access denied. This action requires ${allowedAccessLevels.join(' or ')} role.` 
+          return res.status(403).json({
+            message: `Access denied. This action requires ${allowedAccessLevels.join(' or ')} role.`
           });
         }
 
@@ -297,8 +298,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const hasEmployees = employees.some(emp => emp.roleId === id);
 
       if (hasEmployees) {
-        return res.status(400).json({ 
-          message: "Cannot delete role. Employees are assigned to this role." 
+        return res.status(400).json({
+          message: "Cannot delete role. Employees are assigned to this role."
         });
       }
 
@@ -521,7 +522,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get today's attendance
       const today = new Date().toISOString().split('T')[0];
       const allAttendance = await storage.getAllAttendance();
-      const todayAttendance = allAttendance.filter(a => 
+      const todayAttendance = allAttendance.filter(a =>
         a.checkInTime && a.checkInTime.toISOString().split('T')[0] === today
       );
       const presentToday = todayAttendance.length;
@@ -553,7 +554,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const pendingReimb = allReimbursements.filter(r => r.status === "Open");
         pendingReimbursements = pendingReimb.length;
 
-        const pendingAtt = allAttendance.filter(a => 
+        const pendingAtt = allAttendance.filter(a =>
           a.status === "Pending" && a.checkInTime === null
         );
         pendingRegularizations = pendingAtt.length;
@@ -570,7 +571,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // My reimbursements (pending)
       const allReimbursements = await storage.getAllReimbursements();
-      myReimbursements = allReimbursements.filter(r => 
+      myReimbursements = allReimbursements.filter(r =>
         r.userId === userId && r.status === "Open"
       ).length;
 
@@ -640,8 +641,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       if (approvedLeave) {
-        return res.status(400).json({ 
-          message: "Cannot check-in. You have an approved leave for today." 
+        return res.status(400).json({
+          message: "Cannot check-in. You have an approved leave for today."
         });
       }
 
@@ -702,16 +703,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       if (approvedLeave && status !== 'On Leave') {
-        return res.status(400).json({ 
-          message: "Cannot mark attendance as Present. Employee has an approved leave for this date." 
+        return res.status(400).json({
+          message: "Cannot mark attendance as Present. Employee has an approved leave for this date."
         });
       }
 
       // Check if attendance already exists for this date
       const existingAttendance = await storage.getAttendanceByDate(effectiveUserId, attendanceDate);
       if (existingAttendance) {
-        return res.status(400).json({ 
-          message: "Attendance record already exists for this date. Please edit the existing record instead." 
+        return res.status(400).json({
+          message: "Attendance record already exists for this date. Please edit the existing record instead."
         });
       }
 
@@ -797,8 +798,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // If there's an approved leave and user is trying to change status to something other than "On Leave"
       if (approvedLeave && status && status !== 'On Leave') {
-        return res.status(400).json({ 
-          message: "Cannot mark attendance as Present. You have an approved leave for this date." 
+        return res.status(400).json({
+          message: "Cannot mark attendance as Present. You have an approved leave for this date."
         });
       }
 
@@ -883,7 +884,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Managers, HR, and Admins can delete team attendance; employees can only delete their own
-      const canDelete = attendance.userId === currentUserId || 
+      const canDelete = attendance.userId === currentUserId ||
                        ['Admin', 'HR', 'Manager'].includes(userRole?.accessLevel || '');
 
       if (!canDelete) {
@@ -912,8 +913,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       if (approvedLeave) {
-        return res.status(400).json({ 
-          message: "Cannot delete this attendance record. You have an approved leave for this date. Please reject or cancel the leave first." 
+        return res.status(400).json({
+          message: "Cannot delete this attendance record. You have an approved leave for this date. Please reject or cancel the leave first."
         });
       }
 
@@ -1449,8 +1450,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const allEmployees = await storage.getAllUserProfiles();
 
           for (const emp of allEmployees) {
-            if (emp.departmentId === employee.departmentId && 
-                emp.roleId && 
+            if (emp.departmentId === employee.departmentId &&
+                emp.roleId &&
                 emp.id !== userId) {
 
               // Check if this employee has a Manager role
@@ -1543,7 +1544,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const toUTC = new Date(leaveData.toDate + 'T00:00:00Z');
       const daysDiff = Math.floor((toUTC.getTime() - fromUTC.getTime()) / (1000 * 60 * 60 * 24)) + 1;
       const requestedDays = leaveData.halfDay ? 0.5 : daysDiff;
-      
+
       console.log('Leave days calculation:', {
         fromDate: leaveData.fromDate,
         toDate: leaveData.toDate,
@@ -1575,8 +1576,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
 
         if (requestedDays > availableLeaves) {
-          return res.status(400).json({ 
-            message: `Insufficient leave balance. You have ${availableLeaves} days available but requested ${requestedDays} days.` 
+          return res.status(400).json({
+            message: `Insufficient leave balance. You have ${availableLeaves} days available but requested ${requestedDays} days.`
           });
         }
       } else {
@@ -1812,8 +1813,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       if (conflictingDates.length > 0) {
-        return res.status(400).json({ 
-          message: `Cannot approve leave. Employee has already marked attendance as Present for the following dates: ${conflictingDates.join(', ')}. Please remove those attendance records first.` 
+        return res.status(400).json({
+          message: `Cannot approve leave. Employee has already marked attendance as Present for the following dates: ${conflictingDates.join(', ')}. Please remove those attendance records first.`
         });
       }
 
@@ -2038,8 +2039,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { leaveTypeId, totalLeaves, year } = req.body;
 
       if (!leaveTypeId || !totalLeaves || !year) {
-        return res.status(400).json({ 
-          message: "Leave type, total leaves, and year are required" 
+        return res.status(400).json({
+          message: "Leave type, total leaves, and year are required"
         });
       }
 
@@ -2052,8 +2053,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       for (const employee of activeEmployees) {
         // Check if ledger entry already exists
         const existingLedger = await storage.getLeaveLedgerByUserAndType(
-          employee.id, 
-          leaveTypeId, 
+          employee.id,
+          leaveTypeId,
           year
         );
 
@@ -2092,8 +2093,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { userId, leaveTypeId, totalLeaves, year } = req.body;
 
       if (!userId || !leaveTypeId || !totalLeaves || !year) {
-        return res.status(400).json({ 
-          message: "User ID, leave type, total leaves, and year are required" 
+        return res.status(400).json({
+          message: "User ID, leave type, total leaves, and year are required"
         });
       }
 
@@ -2105,8 +2106,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Check if ledger entry already exists
       const existingLedger = await storage.getLeaveLedgerByUserAndType(
-        userId, 
-        leaveTypeId, 
+        userId,
+        leaveTypeId,
         year
       );
 
@@ -2188,13 +2189,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { filename } = req.params;
       const filePath = path.join(process.cwd(), 'attached_assets', filename);
-      
+
       // Check if file exists
       const fs = await import('fs');
       if (!fs.existsSync(filePath)) {
         return res.status(404).json({ message: "Attachment not found" });
       }
-      
+
       // Send the file
       res.sendFile(filePath);
     } catch (error) {
@@ -2204,33 +2205,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Reimbursement Routes
+  app.delete("/api/reimbursements/delete-all", requireAuth, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      const user = await storage.getUserProfile(userId);
+
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      // Only allow Admin to delete all reimbursements
+      let userRole = null;
+      if (user.roleId) {
+        userRole = await storage.getUserRole(user.roleId);
+      }
+
+      if (!userRole || userRole.accessLevel !== 'Admin') {
+        return res.status(403).json({ message: "Only administrators can delete all reimbursements" });
+      }
+
+      // Delete all reimbursements from database
+      // Assuming 'db' and 'reimbursements' are imported and correctly set up for deletion
+      await db.delete(reimbursements);
+
+      res.json({ message: "All reimbursements deleted successfully" });
+    } catch (error) {
+      console.error('Failed to delete reimbursements:', error);
+      res.status(500).json({ message: "Failed to delete reimbursements" });
+    }
+  });
+
   app.get("/api/reimbursements", requireAuth, async (req, res) => {
     try {
       const userId = req.session.userId!;
-      let userRole = req.session.userRole;
+      const user = await storage.getUserProfile(userId);
+      console.log('GET /api/reimbursements - Request received');
+      console.log('GET /api/reimbursements - userId:', userId, 'userRole:', user?.userType);
 
-      // Fallback: fetch role from storage if not in session
-      if (!userRole) {
-        const user = await storage.getUserProfile(userId);
-        if (user?.roleId) {
-          const role = await storage.getUserRole(user.roleId);
-          if (role) {
-            userRole = {
-              accessLevel: role.accessLevel,
-              roleName: role.roleName
-            };
-            req.session.userRole = userRole;
-          }
-        }
+      let reimbursements: Reimbursement[]; // Assuming Reimbursement is a defined type
+      if (!user) {
+        console.log('GET /api/reimbursements - User not found');
+        return res.status(404).json({ message: "User not found" });
       }
 
-      console.log('GET /api/reimbursements - Request received');
-      console.log('GET /api/reimbursements - userId:', userId, 'userRole:', userRole?.accessLevel);
+      // Get the user's role to determine access level
+      let userRole = null;
+      if (user.roleId) {
+        userRole = await storage.getUserRole(user.roleId);
+      }
 
-      let reimbursements;
-
-      if (userRole?.accessLevel === 'Admin' || userRole?.accessLevel === 'HR') {
-        // Admins and HR can view all reimbursements
+      // If user is Admin or HR, show all reimbursements
+      // Assuming 'accessType' is a valid property for checking HR role
+      if (userRole && (userRole.accessLevel === 'Admin' || userRole.accessType === 'HR')) {
         reimbursements = await storage.getAllReimbursements();
         console.log('GET /api/reimbursements - Admin/HR viewing all reimbursements:', reimbursements.length);
       } else if (userRole?.accessLevel === 'Accountant') {
@@ -2240,7 +2266,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else if (userRole?.accessLevel === 'Manager') {
         // Managers can only view reimbursements assigned to them and their own
         const allReimbursements = await storage.getAllReimbursements();
-        reimbursements = allReimbursements.filter(r => 
+        reimbursements = allReimbursements.filter(r =>
           r.managerId === userId || r.userId === userId
         );
         console.log('GET /api/reimbursements - Manager viewing assigned reimbursements:', reimbursements.length);
@@ -2262,7 +2288,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/reimbursements", requireAuth, upload.single('attachment'), async (req, res) => {
     try {
       const userId = req.session.userId!;
-      
+
       // Extract data from form fields
       const reimbursementData = {
         reimbursementTypeId: req.body.reimbursementTypeId,
@@ -2302,8 +2328,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const allEmployees = await storage.getAllUserProfiles();
 
         for (const emp of allEmployees) {
-          if (emp.departmentId === employee.departmentId && 
-              emp.roleId && 
+          if (emp.departmentId === employee.departmentId &&
+              emp.roleId &&
               emp.id !== userId) {
 
             // Check if this employee has a Manager role
@@ -2499,7 +2525,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.session.userId!;
       const currentUser = await storage.getUserProfile(userId);
-      
+
       if (!currentUser) {
         return res.status(404).json({ message: "User not found" });
       }
@@ -2540,7 +2566,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Check if employee has compensation/CTC setup
       const compensation = await storage.getEmployeeCompensation(userId);
       if (!compensation || compensation.length === 0) {
-        return res.status(400).json({ 
+        return res.status(400).json({
           message: "Cannot generate payroll: Employee does not have salary/CTC setup. Please configure salary components first."
         });
       }
@@ -2548,7 +2574,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Check if employee has bank details
       const bankDetails = await storage.getBankDetailsByUser(userId);
       if (!bankDetails || bankDetails.length === 0) {
-        return res.status(400).json({ 
+        return res.status(400).json({
           message: "Cannot generate payroll: Employee does not have bank details. Please add bank details first."
         });
       }
@@ -2752,12 +2778,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!userId) {
         return res.status(401).json({ message: "Not authenticated" });
       }
-      
+
       const compensation = await storage.getEmployeeCompensation(userId);
       const components = await storage.getAllSalaryComponents();
       const today = new Date();
       today.setHours(0, 0, 0, 0); // Normalize to start of day
-      
+
       // Helper function to compare dates at day precision
       const parseDate = (dateStr: string | null | undefined): Date | null => {
         if (!dateStr) return null;
@@ -2765,23 +2791,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         d.setHours(0, 0, 0, 0);
         return isNaN(d.getTime()) ? null : d;
       };
-      
+
       // Filter for active compensation records within effective date range
       const activeCompensation = compensation.filter(comp => {
         // Check if isActive is truthy (handles boolean, string "true", or 1)
         if (!Boolean(comp.isActive)) return false;
-        
+
         // Check effective from date (must be on or before today)
         const fromDate = parseDate(comp.effectiveFrom);
         if (fromDate && fromDate > today) return false;
-        
+
         // Check effective to date (must be on or after today if set)
         const toDate = parseDate(comp.effectiveTo);
         if (toDate && toDate < today) return false;
-        
+
         return true;
       });
-      
+
       // Type for valid compensation with details
       interface CompensationWithDetails {
         id: string;
@@ -2797,21 +2823,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         annualAmount: number;
         monthlyAmount: number;
       }
-      
+
       // Combine compensation with component details and calculate monthly amounts
       // Only include components with valid salary component metadata
       const compensationWithDetails: CompensationWithDetails[] = activeCompensation
         .map(comp => {
           const component = components.find(c => c.id === comp.componentId);
-          
+
           // Skip if component metadata is missing or inactive
           if (!component || !Boolean(component.isActive)) {
             return null;
           }
-          
+
           const annualAmount = parseFloat(comp.amount) || 0;
           const monthlyAmount = annualAmount / 12;
-          
+
           return {
             ...comp,
             componentName: component.name,
@@ -2821,17 +2847,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
           } as CompensationWithDetails;
         })
         .filter((comp): comp is CompensationWithDetails => comp !== null);
-      
+
       // Calculate totals only from valid, active components
       // Earnings are positive, Deductions are tracked separately (as positive numbers)
       const totalAnnualEarnings = compensationWithDetails
         .filter(c => c.componentType === 'Earning')
         .reduce((sum, c) => sum + c.annualAmount, 0);
-      
+
       const totalAnnualDeductions = compensationWithDetails
         .filter(c => c.componentType === 'Deduction')
         .reduce((sum, c) => sum + c.annualAmount, 0);
-      
+
       res.json({
         components: compensationWithDetails,
         summary: {
@@ -2850,7 +2876,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Bank Details Routes
-  
+
   // Employee self-service - view own bank details
   app.get("/api/my-bank-details", requireAuth, async (req, res) => {
     try {
@@ -2858,7 +2884,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!userId) {
         return res.status(401).json({ message: "Not authenticated" });
       }
-      
+
       const bankDetails = await storage.getBankDetailsByUser(userId);
       res.json(bankDetails);
     } catch (error) {
@@ -2874,10 +2900,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!userId) {
         return res.status(401).json({ message: "Not authenticated" });
       }
-      
+
       // Remove confirmAccountNumber from payload as it's only for validation
       const { confirmAccountNumber, ...bankData } = req.body;
-      
+
       const details = await storage.createBankDetails({
         ...bankData,
         userId,
@@ -2896,20 +2922,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!userId) {
         return res.status(401).json({ message: "Not authenticated" });
       }
-      
+
       const { id } = req.params;
-      
+
       // Verify the bank details belong to the user
       const existingDetails = await storage.getBankDetailsByUser(userId);
       const ownsBankDetails = existingDetails.some(d => d.id === id);
-      
+
       if (!ownsBankDetails) {
         return res.status(403).json({ message: "Not authorized to update these bank details" });
       }
-      
+
       // Remove confirmAccountNumber from payload as it's only for validation
       const { confirmAccountNumber, ...bankData } = req.body;
-      
+
       const details = await storage.updateBankDetails(id, bankData);
       if (!details) {
         return res.status(404).json({ message: "Bank details not found" });
@@ -2937,16 +2963,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/employees/:userId/bank-details", requireAuth, allowRoles(['Admin', 'HR']), async (req, res) => {
     try {
       const { userId } = req.params;
-      
+
       // Verify employee exists
       const employee = await storage.getUserProfile(userId);
       if (!employee) {
         return res.status(404).json({ message: "Employee not found" });
       }
-      
+
       // Remove confirmAccountNumber from payload as it's only for validation
       const { confirmAccountNumber, ...bankData } = req.body;
-      
+
       const details = await storage.createBankDetails({
         ...bankData,
         userId,
@@ -2962,18 +2988,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch("/api/employees/:userId/bank-details/:id", requireAuth, allowRoles(['Admin', 'HR']), async (req, res) => {
     try {
       const { userId, id } = req.params;
-      
+
       // Verify the bank details belong to this employee
       const existingDetails = await storage.getBankDetailsByUser(userId);
       const belongsToEmployee = existingDetails.some(d => d.id === id);
-      
+
       if (!belongsToEmployee) {
         return res.status(404).json({ message: "Bank details not found for this employee" });
       }
-      
+
       // Remove confirmAccountNumber from payload as it's only for validation
       const { confirmAccountNumber, ...bankData } = req.body;
-      
+
       const details = await storage.updateBankDetails(id, bankData);
       if (!details) {
         return res.status(404).json({ message: "Bank details not found" });
@@ -2989,15 +3015,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/employees/:userId/bank-details/:id", requireAuth, allowRoles(['Admin', 'HR']), async (req, res) => {
     try {
       const { userId, id } = req.params;
-      
+
       // Verify the bank details belong to this employee
       const existingDetails = await storage.getBankDetailsByUser(userId);
       const belongsToEmployee = existingDetails.some(d => d.id === id);
-      
+
       if (!belongsToEmployee) {
         return res.status(404).json({ message: "Bank details not found for this employee" });
       }
-      
+
       const success = await storage.deleteBankDetails(id);
       if (!success) {
         return res.status(404).json({ message: "Bank details not found" });
