@@ -629,10 +629,10 @@ export class PostgresStorage implements IStorage {
     return updated;
   }
 
-  async approveReimbursementByAccountant(id: string, accountantId: string, comments?: string): Promise<Reimbursement | undefined> {
+  async approveReimbursementByAccountant(id: string, accountantId: string, comments?: string, status: string = 'Approved'): Promise<Reimbursement | undefined> {
     const [updated] = await db.update(reimbursements)
       .set({
-        status: 'Approved',
+        status: status,
         accountantId,
         accountantApprovalDate: new Date(),
         accountantComments: comments || null,

@@ -57,8 +57,9 @@ export default function Reimbursements() {
   const getStatusBadge = (status: string) => {
     const variants: Record<string, "default" | "secondary" | "destructive"> = {
       "Pending": "secondary",
-      "Approved by Manager": "default",
-      "Approved by Accountant": "default",
+      "Manager Approved": "default",
+      "Approved": "default",
+      "Missing File": "destructive",
       "Rejected by Manager": "destructive",
       "Rejected by Accountant": "destructive",
     };

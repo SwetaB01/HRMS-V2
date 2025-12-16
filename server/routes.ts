@@ -2340,7 +2340,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { comments } = req.body;
       const accountantId = req.session.userId!;
 
-      const reimbursement = await storage.approveReimbursementByAccountant(id, accountantId, comments);
+      // Get the reimbursement first to check attachment
+      const existingReimbursement = await storage.getReimbursement(id);
+      if (!existingReimbursement) {
+        return res.status(404).json({ message: "Reimbursement not found" });
+      }
+
+      // Check if attachment exists and set appropriate status
+      const hasAttachment = existingReimbursement.attachment && existingReimbursement.attachment.trim() !== '';
+      const finalStatus = hasAttachment ? 'Approved' : 'Missing File';
+
+      const reimbursement = await storage.approveReimbursementByAccountant(id, accountantId, comments, finalStatus);
       if (!reimbursement) {
         return res.status(404).json({ message: "Reimbursement not found" });
       }
@@ -2357,8 +2367,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             `${employee.firstName} ${employee.lastName}`,
             reimbTypeName,
             reimbursement.amount,
-            'Approved by Accountant',
-            comments
+            finalStatus,
+            comments || (hasAttachment ? 'Approved' : 'Missing attachment file')
           );
         }
       } catch (emailError) {
