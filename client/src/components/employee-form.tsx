@@ -136,7 +136,18 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
     queryKey: ["/api/employees"],
   });
 
-  const { data: currentUser, isLoading: isLoadingUser } = useQuery<{ id: string, role: string }>(["/api/current-user"]);
+  const { data: currentUser, isLoading: isLoadingUser } = useQuery<{ 
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+    username: string;
+    roleName: string;
+    accessLevel: string;
+    roleId: string | null;
+  }>({
+    queryKey: ["/api/auth/me"],
+  });
 
   // Fetch bank details for existing employee
   const { data: bankDetails, isLoading: isLoadingBankDetails } = useQuery<BankDetails[]>({
@@ -368,10 +379,10 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
       }
 
       // Assign manager if the current user is an admin and is assigning a manager
-      if (currentUser?.role === "Admin" && savedEmployee.id && data.managerId) {
+      if (currentUser?.accessLevel === "Admin" && savedEmployee.id && data.managerId) {
         try {
           await fetch(`/api/employees/${savedEmployee.id}/assign-manager`, {
-            method: "PATCH",
+            method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ managerId: data.managerId }),
           });
@@ -736,7 +747,7 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
         </div>
 
         {/* Manager Assignment Field - Only visible if current user is Admin */}
-        {currentUser?.role === "Admin" && (
+        {currentUser?.accessLevel === "Admin" && (
           <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
             <FormField
               control={form.control}
