@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
-import { Check, X, Paperclip } from "lucide-react";
+import { Check, X, Paperclip, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -31,6 +31,7 @@ export default function ReimbursementApprovals() {
   const [isRejectDialogOpen, setIsRejectDialogOpen] = useState(false);
   const [comments, setComments] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [viewAttachment, setViewAttachment] = useState<string | null>(null);
 
   const { data: currentUser } = useQuery<any>({
     queryKey: ["/api/auth/me"],
@@ -70,6 +71,12 @@ export default function ReimbursementApprovals() {
   const handleApprove = async () => {
     if (!selectedReimbursement) return;
     
+    // Check if attachment exists
+    if (!selectedReimbursement.attachment) {
+      alert('Cannot approve: No attachment found. Employee must upload a bill/receipt first.');
+      return;
+    }
+    
     setIsSubmitting(true);
     try {
       // Determine endpoint based on user role (Accountant always uses accountant endpoint)
@@ -104,6 +111,12 @@ export default function ReimbursementApprovals() {
 
   const handleReject = async () => {
     if (!selectedReimbursement || !comments.trim()) return;
+    
+    // Check if attachment exists
+    if (!selectedReimbursement.attachment) {
+      alert('Cannot reject: No attachment found. Employee must upload a bill/receipt first.');
+      return;
+    }
     
     setIsSubmitting(true);
     try {
@@ -233,9 +246,16 @@ export default function ReimbursementApprovals() {
                       <TableCell className="max-w-xs truncate">{reimb.category}</TableCell>
                       <TableCell>
                         {reimb.attachment ? (
-                          <span className="text-green-600 font-bold">✓</span>
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => setViewAttachment(reimb.attachment)}
+                          >
+                            <Eye className="h-4 w-4 mr-1" />
+                            View
+                          </Button>
                         ) : (
-                          <span className="text-red-600">✗</span>
+                          <span className="text-red-600 font-bold">No attachment</span>
                         )}
                       </TableCell>
                       <TableCell>{getStatusBadge(reimb.status)}</TableCell>
@@ -355,6 +375,32 @@ export default function ReimbursementApprovals() {
               </Button>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Attachment Preview Dialog */}
+      <Dialog open={!!viewAttachment} onOpenChange={() => setViewAttachment(null)}>
+        <DialogContent className="max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>Attachment Preview</DialogTitle>
+          </DialogHeader>
+          {viewAttachment && (
+            <div className="mt-4">
+              {viewAttachment.startsWith('data:application/pdf') ? (
+                <iframe
+                  src={viewAttachment}
+                  className="w-full h-[600px] border rounded"
+                  title="PDF Preview"
+                />
+              ) : (
+                <img
+                  src={viewAttachment}
+                  alt="Reimbursement attachment"
+                  className="w-full h-auto max-h-[600px] object-contain"
+                />
+              )}
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

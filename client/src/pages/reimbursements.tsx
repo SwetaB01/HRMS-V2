@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
-import { Plus, Paperclip } from "lucide-react";
+import { Plus, Paperclip, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -27,6 +27,7 @@ import { ReimbursementForm } from "@/components/reimbursement-form";
 
 export default function Reimbursements() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [viewAttachment, setViewAttachment] = useState<string | null>(null);
 
   const { data: currentUser } = useQuery<any>({
     queryKey: ["/api/auth/me"],
@@ -159,15 +160,20 @@ export default function Reimbursements() {
                       <TableCell>
                         {claim.attachment ? (
                           <div className="flex items-center gap-1">
-                            <Button variant="ghost" size="sm">
-                              <Paperclip className="h-4 w-4" />
+                            <Button 
+                              variant="ghost" 
+                              size="sm"
+                              onClick={() => setViewAttachment(claim.attachment)}
+                            >
+                              <Eye className="h-4 w-4 mr-1" />
+                              View
                             </Button>
                             {(claim.status === 'Approved' || claim.status === 'Manager Approved') && (
                               <span className="text-green-600 font-bold">✓</span>
                             )}
                           </div>
                         ) : (
-                          '-'
+                          <span className="text-red-600">No attachment</span>
                         )}
                       </TableCell>
                     </TableRow>
@@ -184,6 +190,32 @@ export default function Reimbursements() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Attachment Preview Dialog */}
+      <Dialog open={!!viewAttachment} onOpenChange={() => setViewAttachment(null)}>
+        <DialogContent className="max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>Attachment Preview</DialogTitle>
+          </DialogHeader>
+          {viewAttachment && (
+            <div className="mt-4">
+              {viewAttachment.startsWith('data:application/pdf') ? (
+                <iframe
+                  src={viewAttachment}
+                  className="w-full h-[600px] border rounded"
+                  title="PDF Preview"
+                />
+              ) : (
+                <img
+                  src={viewAttachment}
+                  alt="Reimbursement attachment"
+                  className="w-full h-auto max-h-[600px] object-contain"
+                />
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

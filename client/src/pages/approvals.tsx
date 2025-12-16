@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
-import { Check, X } from "lucide-react";
+import { Check, X, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -37,6 +37,7 @@ export default function Approvals() {
   const [isReimbRejectDialogOpen, setIsReimbRejectDialogOpen] = useState(false);
   const [comments, setComments] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [viewAttachment, setViewAttachment] = useState<string | null>(null); // State for viewing attachment
 
   const { data: currentUser } = useQuery<any>({
     queryKey: ["/api/auth/me"],
@@ -255,6 +256,12 @@ export default function Approvals() {
   const handleApproveReimbursement = async (isManagerApproval: boolean) => {
     if (!selectedReimbursement) return;
 
+    // Check if attachment exists
+    if (!selectedReimbursement.attachment) {
+      alert('Cannot approve: No attachment found. Employee must upload a bill/receipt first.');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const endpoint = isManagerApproval
@@ -289,6 +296,12 @@ export default function Approvals() {
   const handleRejectReimbursement = async () => {
     if (!selectedReimbursement || !comments.trim()) return;
 
+    // Check if attachment exists
+    if (!selectedReimbursement.attachment) {
+      alert('Cannot reject: No attachment found. Employee must upload a bill/receipt first.');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       // Determine the correct rejection endpoint based on the current status or user role
@@ -306,7 +319,7 @@ export default function Approvals() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.JSON.stringify({ comments }),
+        body: JSON.stringify({ comments }),
       });
 
       if (!response.ok) {
@@ -335,7 +348,7 @@ export default function Approvals() {
   const getReimbursementStatusBadge = (status: string) => {
     const variants: Record<string, "default" | "secondary" | "destructive"> = {
       "Pending": "secondary",
-      "Approved by Manager": "default",
+      "Manager Approved": "default",
       "Approved by Accountant": "default",
       "Rejected by Manager": "destructive",
       "Rejected by Accountant": "destructive",
@@ -386,7 +399,7 @@ export default function Approvals() {
         console.log('Regularization matches current manager - including');
         return true;
       }
-      
+
       // Secondary check: employee is in the same department (fallback for old records)
       const employee = employees.find(emp => emp.id === att.userId);
       if (employee && currentUser.departmentId && employee.departmentId === currentUser.departmentId) {
@@ -617,7 +630,7 @@ export default function Approvals() {
                       <TableHead>Date</TableHead>
                       <TableHead>Amount</TableHead>
                       <TableHead>Description</TableHead>
-                      <TableHead>Status</TableHead>
+                      <TableHead>Attachment</TableHead>
                       <TableHead>Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -644,7 +657,20 @@ export default function Approvals() {
                           <TableCell>{reimb.date}</TableCell>
                           <TableCell>₹{reimb.amount}</TableCell>
                           <TableCell className="max-w-xs truncate">{reimb.description}</TableCell>
-                          <TableCell>{getReimbursementStatusBadge(reimb.status)}</TableCell>
+                          <TableCell>
+                            {reimb.attachment ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setViewAttachment(reimb.attachment)}
+                              >
+                                <Eye className="h-4 w-4 mr-1" />
+                                View
+                              </Button>
+                            ) : (
+                              <span className="text-red-600">No attachment</span>
+                            )}
+                          </TableCell>
                           <TableCell>
                             <div className="flex gap-2">
                               <Button
@@ -654,6 +680,7 @@ export default function Approvals() {
                                   setSelectedReimbursement(reimb);
                                   setIsReimbApproveDialogOpen(true);
                                 }}
+                                disabled={!reimb.attachment}
                               >
                                 <Check className="h-4 w-4 mr-1" />
                                 Approve
@@ -665,6 +692,7 @@ export default function Approvals() {
                                   setSelectedReimbursement(reimb);
                                   setIsReimbRejectDialogOpen(true);
                                 }}
+                                disabled={!reimb.attachment}
                               >
                                 <X className="h-4 w-4 mr-1" />
                                 Reject
@@ -912,6 +940,25 @@ export default function Approvals() {
                 {isSubmitting ? "Rejecting..." : "Reject"}
               </Button>
             </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Attachment Preview Dialog */}
+      <Dialog open={!!viewAttachment} onOpenChange={(isOpen) => !isOpen && setViewAttachment(null)}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Attachment Preview</DialogTitle>
+          </DialogHeader>
+          <div className="flex justify-center items-center">
+            {viewAttachment ? (
+              <img src={viewAttachment} alt="Attachment Preview" className="max-w-full max-h-[70vh] object-contain" />
+            ) : (
+              <p>No attachment available.</p>
+            )}
+          </div>
+          <div className="flex justify-end pt-4">
+            <Button variant="outline" onClick={() => setViewAttachment(null)}>Close</Button>
           </div>
         </DialogContent>
       </Dialog>
