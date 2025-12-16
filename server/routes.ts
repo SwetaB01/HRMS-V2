@@ -1,13 +1,13 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertUserProfileSchema, insertLeaveSchema, insertHolidaySchema, insertReimbursementSchema, insertPayrollSchema } from "@shared/schema";
+import { insertUserProfileSchema, insertLeaveSchema, insertHolidaySchema, insertReimbursementSchema, insertPayrollSchema, reimbursements } from "@shared/schema";
 import bcrypt from "bcryptjs";
 import { emailService } from "./email";
 import session from "express-session";
 import multer from "multer";
 import path from "path";
-import { db, reimbursements } from "./db"; // Assuming 'db' and 'reimbursements' are imported from './db'
+import { db } from "./db";
 
 // Simple in-memory session store (for production, use Redis or database-backed store)
 import MemoryStore from 'memorystore';
