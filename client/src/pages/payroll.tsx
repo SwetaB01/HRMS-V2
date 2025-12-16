@@ -371,10 +371,10 @@ export default function PayrollPage() {
       {/* Dialog for displaying selected payroll details */}
       {selectedPayroll && (() => {
         const employee = employees?.find(e => e.id === selectedPayroll.userId);
-        const dept = employee?.departmentId 
+        const dept = employee?.departmentId
           ? departments?.find(d => d.id === employee.departmentId)
           : null;
-        
+
         return (
         <Dialog open={!!selectedPayroll} onOpenChange={() => setSelectedPayroll(null)}>
           <DialogContent className="max-w-lg">
@@ -407,7 +407,7 @@ export default function PayrollPage() {
                   <div>
                     <p className="text-muted-foreground">Date of Joining</p>
                     <p className="font-medium">
-                      {employee?.joiningDate 
+                      {employee?.joiningDate
                         ? new Date(employee.joiningDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
                         : 'Not Set'}
                     </p>
@@ -434,7 +434,7 @@ export default function PayrollPage() {
                   All amounts are monthly calculations based on annual salary components.
                 </div>
               </div>
-              
+
               {/* Earnings */}
               <div className="border rounded-md p-3 space-y-2">
                 <h5 className="text-sm font-semibold text-green-700 dark:text-green-400">Earnings</h5>
@@ -464,35 +464,33 @@ export default function PayrollPage() {
               <div className="border rounded-md p-3 space-y-2">
                 <h5 className="text-sm font-semibold text-red-700 dark:text-red-400">Deductions</h5>
                 <div className="space-y-1">
-                  {parseFloat(selectedPayroll.deductions || '0') > 0 && (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Other Deductions</span>
-                      <span className="font-medium">₹{parseFloat(selectedPayroll.deductions || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                    </div>
-                  )}
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Salary Deductions</span>
+                    <span className="font-medium">₹{parseFloat(selectedPayroll.deductions || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">PF Deduction</span>
-                    <span className="font-medium">₹{parseFloat(selectedPayroll.pfDeduction || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    <span className="font-medium">₹{parseFloat(selectedPayroll.pf_deduction || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Income Tax</span>
-                    <span className="font-medium">₹{parseFloat(selectedPayroll.incomeTax || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    <span className="font-medium">₹{parseFloat(selectedPayroll.income_tax || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
-                  {parseFloat(selectedPayroll.lopAmount || '0') > 0 && (
+                  {parseFloat(selectedPayroll.lop_amount || '0') > 0 && (
                     <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">LOP ({parseFloat(selectedPayroll.lopDays || '0')} days)</span>
-                      <span className="font-medium">₹{parseFloat(selectedPayroll.lopAmount || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                      <span className="text-muted-foreground">LOP ({parseFloat(selectedPayroll.lop_days || '0')} days)</span>
+                      <span className="font-medium text-red-600">-₹{parseFloat(selectedPayroll.lop_amount || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
                   )}
                   <div className="flex justify-between text-sm font-semibold pt-2 border-t">
                     <span>Total Deductions</span>
-                    <span>₹{parseFloat(selectedPayroll.totalDeductions || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    <span>₹{parseFloat(selectedPayroll.total_deductions || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
                 </div>
               </div>
               <div className="mt-4 pt-4 border-t">
                 <p className="text-sm text-muted-foreground">Net Salary</p>
-                <p className="font-bold text-lg">₹{parseFloat(selectedPayroll.netSalary || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                <p className="font-bold text-lg">₹{parseFloat(selectedPayroll.net_salary || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
               </div>
               <div className="mt-4">
                 <p className="text-sm text-muted-foreground">Status</p>
