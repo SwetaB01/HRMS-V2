@@ -352,26 +352,30 @@ export default function Approvals() {
       return false;
     }
 
-    // Show all pending regularizations for Admin (regardless of who they are assigned to)
+    // Show all pending regularizations for Admin
     if (currentUser?.accessLevel === 'Admin') {
       return true;
     }
 
-    // For managers, show regularizations assigned to them OR from their direct reports
+    // For managers, show regularizations from their team
     if (currentUser?.accessLevel === 'Manager') {
-      // Primary check: regularization assigned to this manager
+      const employee = employees.find(emp => emp.id === att.userId);
+      if (!employee) {
+        return false;
+      }
+
+      // Check if regularization is assigned to this manager
       if (att.regularizationApprovedBy === currentUser?.id) {
         return true;
       }
 
-      // Secondary check: employee reports to this manager (direct report check)
-      const employee = employees.find(emp => emp.id === att.userId);
-      if (employee?.managerId === currentUser?.id) {
+      // Check if employee is a direct report
+      if (employee.managerId === currentUser?.id) {
         return true;
       }
 
-      // Tertiary check: employee is in the same department (fallback)
-      if (employee && currentUser.departmentId && employee.departmentId === currentUser.departmentId) {
+      // Check if employee is in the same department
+      if (employee.departmentId && currentUser.departmentId && employee.departmentId === currentUser.departmentId) {
         return true;
       }
     }
