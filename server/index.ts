@@ -52,10 +52,10 @@ app.use((req, res, next) => {
   // Warm up database connection to avoid cold start latency
   console.log('Warming up database connection...');
   await warmupDatabase();
-  
+
   // Start keep-alive pings to prevent cold starts
   keepConnectionAlive();
-  
+
   const server = await registerRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
@@ -86,8 +86,8 @@ app.use((req, res, next) => {
     reusePort: true,
   }, async () => {
     log(`serving on port ${port}`);
-    
-    // Seed the database with initial data
-    await seedDatabase();
+
+    // Seeding disabled - no auto-generated data will be created
+    console.log('Database seeding is disabled. Create data manually through the application.');
   });
 })();
