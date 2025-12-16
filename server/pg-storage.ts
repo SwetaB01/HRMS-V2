@@ -220,7 +220,7 @@ export class PostgresStorage implements IStorage {
   async approveLeave(id: string, managerId: string, comments?: string): Promise<Leave | undefined> {
     // Get the leave details first
     const [leave] = await db.select().from(leaves).where(eq(leaves.id, id)).limit(1);
-    
+
     if (!leave) {
       return undefined;
     }
@@ -247,7 +247,7 @@ export class PostgresStorage implements IStorage {
 
       while (currentDate <= endDate) {
         const dateStr = currentDate.toISOString().split('T')[0];
-        
+
         // Check if attendance already exists for this date
         const existingAttendance = await db.select().from(attendance).where(
           and(
@@ -276,7 +276,7 @@ export class PostgresStorage implements IStorage {
         } else {
           // If attendance exists, update it to 'On Leave' if it's not already
           await db.update(attendance)
-            .set({ 
+            .set({
               status: 'On Leave',
               leaveTypeId: updatedLeave.leaveTypeId,
               totalDuration: updatedLeave.halfDay ? '4' : '8'
@@ -675,6 +675,60 @@ export class PostgresStorage implements IStorage {
     return await db.select().from(payrolls).where(eq(payrolls.userId, userId));
   }
 
+  // Salary Component methods
+  async getAllSalaryComponents(): Promise<SalaryComponent[]> {
+    return await db.select().from(salaryComponents).orderBy(salaryComponents.name);
+  }
+
+  async getSalaryComponent(id: string): Promise<SalaryComponent | undefined> {
+    const results = await db.select().from(salaryComponents).where(eq(salaryComponents.id, id));
+    return results[0];
+  }
+
+  async createSalaryComponent(data: InsertSalaryComponent): Promise<SalaryComponent> {
+    const results = await db.insert(salaryComponents).values(data).returning();
+    return results[0];
+  }
+
+  async updateSalaryComponent(id: string, data: Partial<InsertSalaryComponent>): Promise<SalaryComponent | undefined> {
+    const results = await db.update(salaryComponents)
+      .set(data)
+      .where(eq(salaryComponents.id, id))
+      .returning();
+    return results[0];
+  }
+
+  async deleteSalaryComponent(id: string): Promise<boolean> {
+    const result = await db.delete(salaryComponents).where(eq(salaryComponents.id, id));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  // Employee Compensation methods
+  async getEmployeeCompensation(userId: string): Promise<EmployeeCompensation[]> {
+    return await db.select().from(employeeCompensation)
+      .where(eq(employeeCompensation.userId, userId))
+      .orderBy(employeeCompensation.effectiveFrom);
+  }
+
+  async createEmployeeCompensation(data: InsertEmployeeCompensation): Promise<EmployeeCompensation> {
+    const results = await db.insert(employeeCompensation).values(data).returning();
+    return results[0];
+  }
+
+  async updateEmployeeCompensation(id: string, data: Partial<InsertEmployeeCompensation>): Promise<EmployeeCompensation | undefined> {
+    const results = await db.update(employeeCompensation)
+      .set(data)
+      .where(eq(employeeCompensation.id, id))
+      .returning();
+    return results[0];
+  }
+
+  async deleteEmployeeCompensation(id: string): Promise<boolean> {
+    const result = await db.delete(employeeCompensation).where(eq(employeeCompensation.id, id));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  // Payroll methods
   async getAllPayrolls(): Promise<Payroll[]> {
     return await db.select().from(payrolls);
   }
@@ -702,75 +756,6 @@ export class PostgresStorage implements IStorage {
       .where(eq(payrolls.id, id))
       .returning();
     return updated;
-  }
-
-  // Salary Components
-  async getAllSalaryComponents(): Promise<SalaryComponent[]> {
-    return db.select().from(salaryComponents);
-  }
-
-  async createSalaryComponent(data: InsertSalaryComponent): Promise<SalaryComponent> {
-    const [component] = await db.insert(salaryComponents).values(data).returning();
-    return component;
-  }
-
-  async updateSalaryComponent(id: string, component: Partial<InsertSalaryComponent>): Promise<SalaryComponent | undefined> {
-    const [updated] = await db.update(salaryComponents)
-      .set(component)
-      .where(eq(salaryComponents.id, id))
-      .returning();
-    return updated;
-  }
-
-  async deleteSalaryComponent(id: string): Promise<void> {
-    await db.delete(salaryComponents).where(eq(salaryComponents.id, id));
-  }
-
-  // Employee Compensation
-  async getEmployeeCompensation(userId: string): Promise<EmployeeCompensation[]> {
-    return await db.select().from(employeeCompensation).where(eq(employeeCompensation.userId, userId));
-  }
-
-  async createEmployeeCompensation(compensation: InsertEmployeeCompensation): Promise<EmployeeCompensation> {
-    const [created] = await db.insert(employeeCompensation).values(compensation).returning();
-    return created;
-  }
-
-  async updateEmployeeCompensation(id: string, compensation: Partial<InsertEmployeeCompensation>): Promise<EmployeeCompensation | undefined> {
-    const [updated] = await db.update(employeeCompensation)
-      .set(compensation)
-      .where(eq(employeeCompensation.id, id))
-      .returning();
-    return updated;
-  }
-
-  async deleteEmployeeCompensation(id: string): Promise<void> {
-    await db.delete(employeeCompensation).where(eq(employeeCompensation.id, id));
-  }
-
-  async getDashboardStats(): Promise<{
-    totalEmployees: number;
-    presentToday: number;
-    onLeave: number;
-    pendingApprovals: number;
-    pendingReimbursements: number;
-    pendingRegularizations: number;
-  }> {
-    const today = new Date().toISOString().split('T')[0];
-
-    const allEmployees = await db.select().from(userProfiles);
-    const todayAttendance = await db.select().from(attendance).where(eq(attendance.attendanceDate, today));
-    const pendingLeaves = await db.select().from(leaves).where(eq(leaves.status, 'Open'));
-    const pendingReimb = await db.select().from(reimbursements).where(eq(reimbursements.status, 'Pending'));
-
-    return {
-      totalEmployees: allEmployees.length,
-      presentToday: todayAttendance.filter(a => a.status === 'Present').length,
-      onLeave: todayAttendance.filter(a => a.status === 'On Leave').length,
-      pendingApprovals: pendingLeaves.length,
-      pendingReimbursements: pendingReimb.length,
-      pendingRegularizations: todayAttendance.filter(a => a.regularizationRequested && !a.regularizationStatus).length,
-    };
   }
 
   async getAllRoles(): Promise<UserRole[]> {
@@ -940,7 +925,7 @@ export class PostgresStorage implements IStorage {
         .set({ isPrimary: false })
         .where(eq(employeeBankDetails.userId, details.userId));
     }
-    
+
     const [newDetails] = await db.insert(employeeBankDetails)
       .values(details)
       .returning();
@@ -953,14 +938,14 @@ export class PostgresStorage implements IStorage {
       const existing = await db.select().from(employeeBankDetails)
         .where(eq(employeeBankDetails.id, id))
         .limit(1);
-      
+
       if (existing[0]) {
         await db.update(employeeBankDetails)
           .set({ isPrimary: false })
           .where(eq(employeeBankDetails.userId, existing[0].userId));
       }
     }
-    
+
     const [updated] = await db.update(employeeBankDetails)
       .set({ ...details, updatedAt: new Date() })
       .where(eq(employeeBankDetails.id, id))

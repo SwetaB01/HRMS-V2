@@ -2683,25 +2683,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Salary Components Routes
-  app.get("/api/salary-components", allowRoles('HR', 'Accountant', 'Admin'), async (req, res) => {
+  app.get("/api/salary-components", requireAdmin, async (req, res) => {
     try {
       const components = await storage.getAllSalaryComponents();
       res.json(components);
-    } catch (error) {
-      res.status(500).json({ message: "Failed to fetch salary components" });
+    } catch (error: any) {
+      console.error('Error fetching salary components:', error);
+      res.status(500).json({ message: error.message || "Failed to fetch salary components" });
     }
   });
 
-  app.post("/api/salary-components", allowRoles('HR', 'Admin'), async (req, res) => {
+  app.post("/api/salary-components", requireAdmin, async (req, res) => {
     try {
       const component = await storage.createSalaryComponent(req.body);
       res.status(201).json(component);
-    } catch (error) {
-      res.status(400).json({ message: "Failed to create salary component" });
+    } catch (error: any) {
+      console.error('Error creating salary component:', error);
+      res.status(400).json({ message: error.message || "Failed to create salary component" });
     }
   });
 
-  app.patch("/api/salary-components/:id", allowRoles('HR', 'Admin'), async (req, res) => {
+  app.patch("/api/salary-components/:id", requireAdmin, async (req, res) => {
     try {
       const { id } = req.params;
       const component = await storage.updateSalaryComponent(id, req.body);
@@ -2709,18 +2711,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Salary component not found" });
       }
       res.json(component);
-    } catch (error) {
-      res.status(400).json({ message: "Failed to update salary component" });
+    } catch (error: any) {
+      console.error('Error updating salary component:', error);
+      res.status(400).json({ message: error.message || "Failed to update salary component" });
     }
   });
 
-  app.delete("/api/salary-components/:id", allowRoles('HR', 'Admin'), async (req, res) => {
+  app.delete("/api/salary-components/:id", requireAdmin, async (req, res) => {
     try {
       const { id } = req.params;
       await storage.deleteSalaryComponent(id);
       res.status(204).send();
-    } catch (error) {
-      res.status(500).json({ message: "Failed to delete salary component" });
+    } catch (error: any) {
+      console.error('Error deleting salary component:', error);
+      res.status(500).json({ message: error.message || "Failed to delete salary component" });
     }
   });
 
