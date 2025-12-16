@@ -1,4 +1,3 @@
-
 import { db } from './db';
 import { eq, and, gte, lte } from 'drizzle-orm';
 import { userProfiles, employeeCompensation, salaryComponents, attendance, holidays, reimbursements, payrolls } from '@shared/schema';
@@ -29,7 +28,7 @@ interface PayrollCalculation {
 export class PayrollCalculator {
   // PF rate: 12% of basic salary (employee contribution)
   private static readonly PF_RATE = 0.12;
-  
+
   // Income tax slabs (new regime FY 2024-25)
   private static readonly TAX_SLABS = [
     { min: 0, max: 300000, rate: 0 },
@@ -46,46 +45,46 @@ export class PayrollCalculator {
   static async calculatePayroll(userId: string, month: number, year: number): Promise<PayrollCalculation> {
     // Get employee compensation
     const compensation = await this.getEmployeeCompensation(userId);
-    
+
     // Calculate calendar days in month
     const daysInMonth = new Date(year, month, 0).getDate();
-    
+
     // Get attendance data
     const attendanceData = await this.getAttendanceData(userId, month, year);
-    
+
     // Get holidays and weekly offs
     const { holidayCount, weeklyOffCount } = await this.getHolidaysAndWeeklyOffs(month, year);
-    
+
     // Calculate working days (total days - holidays - weekly offs)
     const workingDays = daysInMonth - holidayCount - weeklyOffCount;
-    
+
     // Calculate present, leave, and absent days
     const { presentDays, leaveDays, absentDays } = this.calculateAttendanceDays(attendanceData, workingDays);
-    
+
     // Calculate LOP (Loss of Pay)
     const lopDays = absentDays;
     const perDaySalary = compensation.basicSalary / workingDays;
     const lopAmount = lopDays * perDaySalary;
-    
+
     // Get approved reimbursements for the month
     const approvedReimbursements = await this.getApprovedReimbursements(userId, month, year);
-    
+
     // Calculate gross salary (basic + allowances - deductions)
     const grossSalary = compensation.basicSalary + compensation.allowances - compensation.deductions;
-    
+
     // Calculate PF deduction
     const pfDeduction = compensation.basicSalary * this.PF_RATE;
-    
+
     // Calculate annual gross salary for tax calculation
     const annualGross = grossSalary * 12;
     const monthlyIncomeTax = this.calculateIncomeTax(annualGross) / 12;
-    
+
     // Calculate total deductions
     const totalDeductions = compensation.deductions + pfDeduction + monthlyIncomeTax + lopAmount;
-    
+
     // Calculate net salary
     const netSalary = grossSalary - totalDeductions + approvedReimbursements;
-    
+
     return {
       userId,
       month,
@@ -138,7 +137,7 @@ export class PayrollCalculator {
       const annualAmount = parseFloat(record.employee_compensation.amount);
       const monthlyAmount = annualAmount / 12;
       const component = record.salary_components;
-      
+
       if (component.name.toLowerCase().includes('basic')) {
         basicSalary += monthlyAmount;
       } else if (component.type === 'Earning') {
@@ -152,13 +151,13 @@ export class PayrollCalculator {
     if (basicSalary === 0 && compensationRecords.length === 0) {
       throw new Error('No compensation components found for employee. Please add salary components first.');
     }
-    
+
     // If there are components but no basic salary, use the first earning as basic
     if (basicSalary === 0 && allowances > 0) {
       basicSalary = allowances;
       allowances = 0;
     }
-    
+
     // Still no salary? Set a minimal default to prevent errors
     if (basicSalary === 0) {
       throw new Error('No salary components found for employee. Please configure employee compensation.');
@@ -237,11 +236,11 @@ export class PayrollCalculator {
     for (const holiday of holidayRecords) {
       const from = new Date(holiday.fromDate);
       const to = new Date(holiday.toDate);
-      
+
       // Count only days within the month
       const effectiveFrom = from < startDate ? startDate : from;
       const effectiveTo = to > endDate ? endDate : to;
-      
+
       const days = Math.ceil((effectiveTo.getTime() - effectiveFrom.getTime()) / (1000 * 60 * 60 * 24)) + 1;
       holidayCount += days;
     }
