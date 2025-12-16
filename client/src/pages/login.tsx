@@ -128,7 +128,22 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                   {isLoading ? "Signing in..." : "Sign In"}
                 </Button>
 
-                <p className="text-xs text-center text-muted-foreground mt-4">
+                <div className="text-center mt-4">
+                  <button
+                    type="button"
+                    className="text-sm text-primary hover:underline"
+                    onClick={() => {
+                      toast({
+                        title: "Contact Administrator",
+                        description: "Please contact your HR or system administrator to reset your password.",
+                      });
+                    }}
+                  >
+                    Forgot Password?
+                  </button>
+                </div>
+
+                <p className="text-xs text-center text-muted-foreground mt-2">
                   Default login: admin / admin
                 </p>
               </form>
