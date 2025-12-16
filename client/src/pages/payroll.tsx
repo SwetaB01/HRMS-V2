@@ -434,32 +434,61 @@ export default function PayrollPage() {
                   All amounts are monthly calculations based on annual salary components.
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-sm text-muted-foreground">Gross Salary</p>
-                  <p className="font-medium">₹{parseFloat(selectedPayroll.grossSalary || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">PF Deduction</p>
-                  <p className="font-medium">₹{parseFloat(selectedPayroll.pfDeduction || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+              
+              {/* Earnings */}
+              <div className="border rounded-md p-3 space-y-2">
+                <h5 className="text-sm font-semibold text-green-700 dark:text-green-400">Earnings</h5>
+                <div className="space-y-1">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Basic Salary</span>
+                    <span className="font-medium">₹{parseFloat(selectedPayroll.basicSalary || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Allowances</span>
+                    <span className="font-medium">₹{parseFloat(selectedPayroll.allowances || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  </div>
+                  {parseFloat(selectedPayroll.reimbursements || '0') > 0 && (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Reimbursements</span>
+                      <span className="font-medium text-green-600">+₹{parseFloat(selectedPayroll.reimbursements || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-sm font-semibold pt-2 border-t">
+                    <span>Gross Salary</span>
+                    <span>₹{parseFloat(selectedPayroll.grossSalary || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  </div>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-sm text-muted-foreground">Income Tax</p>
-                  <p className="font-medium">₹{parseFloat(selectedPayroll.incomeTax || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+
+              {/* Deductions */}
+              <div className="border rounded-md p-3 space-y-2">
+                <h5 className="text-sm font-semibold text-red-700 dark:text-red-400">Deductions</h5>
+                <div className="space-y-1">
+                  {parseFloat(selectedPayroll.deductions || '0') > 0 && (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Other Deductions</span>
+                      <span className="font-medium">₹{parseFloat(selectedPayroll.deductions || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">PF Deduction</span>
+                    <span className="font-medium">₹{parseFloat(selectedPayroll.pfDeduction || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Income Tax</span>
+                    <span className="font-medium">₹{parseFloat(selectedPayroll.incomeTax || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  </div>
+                  {parseFloat(selectedPayroll.lopAmount || '0') > 0 && (
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">LOP ({parseFloat(selectedPayroll.lopDays || '0')} days)</span>
+                      <span className="font-medium">₹{parseFloat(selectedPayroll.lopAmount || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-sm font-semibold pt-2 border-t">
+                    <span>Total Deductions</span>
+                    <span>₹{parseFloat(selectedPayroll.totalDeductions || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Reimbursements</p>
-                  <p className="font-medium">₹{parseFloat(selectedPayroll.reimbursements || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                </div>
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">LOP</p>
-                <p className="font-medium">
-                  {parseFloat(selectedPayroll.lopDays || '0')} days
-                  <span className="text-sm text-muted-foreground"> (₹{parseFloat(selectedPayroll.lopAmount || '0').toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})</span>
-                </p>
               </div>
               <div className="mt-4 pt-4 border-t">
                 <p className="text-sm text-muted-foreground">Net Salary</p>

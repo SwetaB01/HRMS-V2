@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Pencil, Trash2, Search, CalendarDays, IndianRupee } from "lucide-react";
+import { Plus, Pencil, Trash2, Search, CalendarDays, IndianRupee, Calculator } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -535,23 +535,70 @@ export default function Employees() {
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="flex items-center justify-between">
-              <p className="text-sm text-muted-foreground">
-                Define salary structure with annual amounts
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setSalaryComponents([...salaryComponents, { componentId: '', amount: '' }])}
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                Add Component
-              </Button>
+              <Label className="text-base font-semibold">Salary Components (Annual Amounts)</Label>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const grossSalary = prompt("Enter Annual Gross Salary (CTC):");
+                    if (grossSalary && !isNaN(parseFloat(grossSalary))) {
+                      const gross = parseFloat(grossSalary);
+                      // Auto-calculate salary breakdown
+                      // Basic Salary: 40% of gross
+                      // HRA: 20% of gross
+                      // Other Allowances: 20% of gross
+                      // PF Deduction: 12% of basic (employer + employee contribution)
+                      // Professional Tax: Fixed 2400 per year
+
+                      const basic = gross * 0.4;
+                      const hra = gross * 0.2;
+                      const otherAllowances = gross * 0.2;
+                      const pfDeduction = basic * 0.12;
+                      const professionalTax = 2400;
+                      const specialAllowance = gross - basic - hra - otherAllowances - pfDeduction - professionalTax;
+
+                      const basicComp = availableComponents?.find(c => c.name.toLowerCase().includes('basic'));
+                      const hraComp = availableComponents?.find(c => c.name.toLowerCase().includes('hra'));
+                      const pfComp = availableComponents?.find(c => c.name.toLowerCase().includes('pf') && c.type === 'Deduction');
+                      const ptComp = availableComponents?.find(c => c.name.toLowerCase().includes('professional tax'));
+                      const specialComp = availableComponents?.find(c => c.name.toLowerCase().includes('special'));
+
+                      const newComponents = [];
+                      if (basicComp) newComponents.push({ componentId: basicComp.id, amount: basic.toFixed(2) });
+                      if (hraComp) newComponents.push({ componentId: hraComp.id, amount: hra.toFixed(2) });
+                      if (specialComp) newComponents.push({ componentId: specialComp.id, amount: specialAllowance.toFixed(2) });
+                      if (pfComp) newComponents.push({ componentId: pfComp.id, amount: pfDeduction.toFixed(2) });
+                      if (ptComp) newComponents.push({ componentId: ptComp.id, amount: professionalTax.toFixed(2) });
+
+                      setSalaryComponents(newComponents);
+                    }
+                  }}
+                >
+                  <Calculator className="h-4 w-4 mr-2" />
+                  Auto-Calculate from Gross
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSalaryComponents([...salaryComponents, { componentId: '', amount: '' }]);
+                  }}
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Component
+                </Button>
+              </div>
             </div>
+            <p className="text-sm text-muted-foreground">
+              Define the employee's salary structure. All amounts are stored as annual values (CTC) and calculated monthly for payroll.
+            </p>
 
             {salaryComponents.length === 0 && (
               <p className="text-sm text-muted-foreground text-center py-4 border rounded-md bg-muted/50">
-                No salary components added. Click "Add Component" to define the salary structure.
+                No salary components added. Click "Add Component" or "Auto-Calculate from Gross" to define the salary structure.
               </p>
             )}
 

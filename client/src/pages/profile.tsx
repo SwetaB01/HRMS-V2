@@ -1,4 +1,3 @@
-
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -232,7 +231,7 @@ export default function ProfilePage() {
   useEffect(() => {
     const user = JSON.parse(localStorage.getItem('currentUser') || '{}');
     setCurrentUser(user);
-    
+
     if (user.id) {
       fetch(`/api/employees/${user.id}`)
         .then(res => res.json())
@@ -608,7 +607,7 @@ export default function ProfilePage() {
                   {editingBankDetails ? "Edit Bank Details" : "Add Bank Account"}
                 </DialogTitle>
                 <DialogDescription>
-                  {editingBankDetails 
+                  {editingBankDetails
                     ? "Update your bank account information."
                     : "Add a new bank account for salary payment."}
                 </DialogDescription>
@@ -622,10 +621,10 @@ export default function ProfilePage() {
                       <FormItem>
                         <FormLabel>Account Holder Name *</FormLabel>
                         <FormControl>
-                          <Input 
-                            placeholder="Full name as per bank records" 
+                          <Input
+                            placeholder="Full name as per bank records"
                             data-testid="input-account-holder"
-                            {...field} 
+                            {...field}
                           />
                         </FormControl>
                         <FormMessage />
@@ -640,10 +639,10 @@ export default function ProfilePage() {
                       <FormItem>
                         <FormLabel>Bank Name *</FormLabel>
                         <FormControl>
-                          <Input 
-                            placeholder="e.g., State Bank of India" 
+                          <Input
+                            placeholder="e.g., State Bank of India"
                             data-testid="input-bank-name"
-                            {...field} 
+                            {...field}
                           />
                         </FormControl>
                         <FormMessage />
@@ -658,10 +657,10 @@ export default function ProfilePage() {
                       <FormItem>
                         <FormLabel>Branch Name</FormLabel>
                         <FormControl>
-                          <Input 
-                            placeholder="e.g., Jaipur Main Branch" 
+                          <Input
+                            placeholder="e.g., Jaipur Main Branch"
                             data-testid="input-branch-name"
-                            {...field} 
+                            {...field}
                           />
                         </FormControl>
                         <FormMessage />
@@ -676,11 +675,11 @@ export default function ProfilePage() {
                       <FormItem>
                         <FormLabel>Account Number *</FormLabel>
                         <FormControl>
-                          <Input 
+                          <Input
                             type="password"
-                            placeholder="Enter account number" 
+                            placeholder="Enter account number"
                             data-testid="input-account-number"
-                            {...field} 
+                            {...field}
                           />
                         </FormControl>
                         <FormMessage />
@@ -695,10 +694,10 @@ export default function ProfilePage() {
                       <FormItem>
                         <FormLabel>Confirm Account Number *</FormLabel>
                         <FormControl>
-                          <Input 
-                            placeholder="Re-enter account number" 
+                          <Input
+                            placeholder="Re-enter account number"
                             data-testid="input-confirm-account-number"
-                            {...field} 
+                            {...field}
                           />
                         </FormControl>
                         <FormMessage />
@@ -713,8 +712,8 @@ export default function ProfilePage() {
                       <FormItem>
                         <FormLabel>IFSC Code *</FormLabel>
                         <FormControl>
-                          <Input 
-                            placeholder="e.g., SBIN0001234" 
+                          <Input
+                            placeholder="e.g., SBIN0001234"
                             className="uppercase"
                             data-testid="input-ifsc-code"
                             {...field}
@@ -750,9 +749,9 @@ export default function ProfilePage() {
                   />
 
                   <div className="flex justify-end gap-2 pt-4">
-                    <Button 
-                      type="button" 
-                      variant="outline" 
+                    <Button
+                      type="button"
+                      variant="outline"
                       onClick={() => {
                         setBankDialogOpen(false);
                         setEditingBankDetails(null);
@@ -778,8 +777,8 @@ export default function ProfilePage() {
           ) : bankDetails && bankDetails.length > 0 ? (
             <div className="space-y-4">
               {bankDetails.map((details) => (
-                <div 
-                  key={details.id} 
+                <div
+                  key={details.id}
                   className="flex items-center justify-between p-4 rounded-md border"
                   data-testid={`card-bank-details-${details.id}`}
                 >
@@ -802,8 +801,8 @@ export default function ProfilePage() {
                       </p>
                     </div>
                   </div>
-                  <Button 
-                    variant="ghost" 
+                  <Button
+                    variant="ghost"
                     size="icon"
                     onClick={() => openEditBankDialog(details)}
                     data-testid={`button-edit-bank-${details.id}`}
