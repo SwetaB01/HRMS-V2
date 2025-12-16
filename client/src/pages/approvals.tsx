@@ -347,31 +347,37 @@ export default function Approvals() {
       return false;
     }
 
+    // Never show the current user's own attendance regularizations in the approvals page
+    if (att.userId === currentUser?.id) {
+      return false;
+    }
+
     // Show all pending regularizations for Admin
     if (currentUser?.accessLevel === 'Admin') {
       return true;
     }
 
-    // For managers, show regularizations assigned to them or from their team
+    // For managers, show regularizations from their team
     if (currentUser?.accessLevel === 'Manager') {
       const employee = employees.find(emp => emp.id === att.userId);
       
+      if (!employee) {
+        return false;
+      }
+
       // Check if regularization is assigned to this manager
       if (att.regularizationApprovedBy === currentUser?.id) {
         return true;
       }
 
-      // If employee data exists, also check direct report and department
-      if (employee) {
-        // Check if employee is a direct report
-        if (employee.managerId === currentUser?.id) {
-          return true;
-        }
+      // Check if employee is a direct report
+      if (employee.managerId === currentUser?.id) {
+        return true;
+      }
 
-        // Check if employee is in the same department
-        if (employee.departmentId && currentUser.departmentId && employee.departmentId === currentUser.departmentId) {
-          return true;
-        }
+      // Check if employee is in the same department
+      if (employee.departmentId && currentUser.departmentId && employee.departmentId === currentUser.departmentId) {
+        return true;
       }
     }
 
