@@ -62,7 +62,8 @@ app.use((req, res, next) => {
   const migrationsDir = path.join(process.cwd(), 'migrations');
   const migrationFiles = [
     '0001_add_salary_components.sql',
-    '0002_add_employee_bank_details.sql'
+    '0002_add_employee_bank_details.sql',
+    '0003_fix_payroll_columns.sql'
   ];
 
   for (const file of migrationFiles) {
