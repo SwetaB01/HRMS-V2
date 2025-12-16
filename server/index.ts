@@ -2,7 +2,7 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { seedDatabase } from "./seed";
-import { warmupDatabase, keepConnectionAlive } from "./db";
+import { warmupDatabase, keepConnectionAlive, runCustomMigrations } from "./db";
 
 const app = express();
 
@@ -49,11 +49,13 @@ app.use((req, res, next) => {
 });
 
 (async () => {
-  // Warm up database connection to avoid cold start latency
+  // Warm up database connection on startup
   console.log('Warming up database connection...');
   await warmupDatabase();
 
-  // Start keep-alive pings to prevent cold starts
+  // Run custom migrations
+  await runCustomMigrations();
+
   keepConnectionAlive();
 
   const server = await registerRoutes(app);

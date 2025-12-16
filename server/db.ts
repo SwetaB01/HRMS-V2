@@ -2,6 +2,8 @@ import { drizzle } from 'drizzle-orm/neon-serverless';
 import { Pool, neonConfig } from '@neondatabase/serverless';
 import ws from 'ws';
 import * as schema from '@shared/schema';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 
 neonConfig.webSocketConstructor = ws;
 
@@ -26,6 +28,24 @@ export async function warmupDatabase(): Promise<void> {
     console.log('Database connection warmed up');
   } catch (error) {
     console.error('Database warmup failed:', error);
+  }
+}
+
+export async function runCustomMigrations() {
+  try {
+    console.log('Running custom migrations...');
+
+    // Run salary components migration
+    const salaryComponentsMigration = readFileSync(
+      join(process.cwd(), 'migrations', '0001_add_salary_components.sql'),
+      'utf-8'
+    );
+    await db.execute(salaryComponentsMigration);
+
+    console.log('Custom migrations completed successfully');
+  } catch (error) {
+    console.error('Custom migrations failed:', error);
+    // Don't throw - migrations might already be applied
   }
 }
 
