@@ -54,7 +54,26 @@ app.use((req, res, next) => {
   await warmupDatabase();
 
   // Run custom migrations
-  await runCustomMigrations();
+  console.log('Running custom migrations...');
+  const fs = await import('fs');
+  const path = await import('path');
+
+  const migrationsDir = path.join(process.cwd(), 'migrations');
+  const migrationFiles = [
+    '0001_add_salary_components.sql',
+    '0002_add_employee_bank_details.sql'
+  ];
+
+  for (const file of migrationFiles) {
+    const filePath = path.join(migrationsDir, file);
+    if (fs.existsSync(filePath)) {
+      const sql = fs.readFileSync(filePath, 'utf-8');
+      await db.execute(sql);
+      console.log(`Executed migration: ${file}`);
+    }
+  }
+
+  console.log('Custom migrations completed successfully');
 
   keepConnectionAlive();
 
