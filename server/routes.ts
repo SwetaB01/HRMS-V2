@@ -1402,34 +1402,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
             }
           }
         }
-      } else if (employee?.departmentId) {
-        // For other employees, find manager in the same department
-        const allEmployees = await storage.getAllUserProfiles();
+      } else {
+        // For regular employees, FIRST use their assigned direct manager
+        if (employee?.managerId) {
+          managerId = employee.managerId;
+          const directManager = await storage.getUserProfile(employee.managerId);
+          console.log('Using assigned direct manager:', {
+            managerId: employee.managerId,
+            managerName: directManager ? `${directManager.firstName} ${directManager.lastName}` : 'Unknown'
+          });
+        }
 
-        for (const emp of allEmployees) {
-          if (emp.departmentId === employee.departmentId && 
-              emp.roleId && 
-              emp.id !== userId) {
+        // If no direct manager assigned, find a manager in the same department
+        if (!managerId && employee?.departmentId) {
+          const allEmployees = await storage.getAllUserProfiles();
 
-            // Check if this employee has a Manager role
-            const role = await storage.getUserRole(emp.roleId);
-            if (role && role.accessLevel === 'Manager') {
-              managerId = emp.id;
-              console.log('Found department manager:', {
-                managerId: emp.id,
-                managerName: `${emp.firstName} ${emp.lastName}`,
-                department: emp.departmentId
-              });
-              break; // Found a manager in the same department
+          for (const emp of allEmployees) {
+            if (emp.departmentId === employee.departmentId && 
+                emp.roleId && 
+                emp.id !== userId) {
+
+              // Check if this employee has a Manager role
+              const role = await storage.getUserRole(emp.roleId);
+              if (role && role.accessLevel === 'Manager') {
+                managerId = emp.id;
+                console.log('Found department manager as fallback:', {
+                  managerId: emp.id,
+                  managerName: `${emp.firstName} ${emp.lastName}`,
+                  department: emp.departmentId
+                });
+                break; // Found a manager in the same department
+              }
             }
           }
         }
-      }
 
-      // Fallback to direct manager if no department manager found
-      if (!managerId && employee?.managerId) {
-        managerId = employee.managerId;
-        console.log('Using direct manager as fallback:', managerId);
+        // If still no manager, find a Super Admin as last resort
+        if (!managerId) {
+          const allEmployees = await storage.getAllUserProfiles();
+          for (const emp of allEmployees) {
+            if (emp.roleId && emp.id !== userId) {
+              const role = await storage.getUserRole(emp.roleId);
+              if (role && role.level === 1 && role.accessLevel === 'Admin') {
+                managerId = emp.id;
+                console.log('Fallback to Super Admin for leave approval:', {
+                  managerId: emp.id,
+                  managerName: `${emp.firstName} ${emp.lastName}`
+                });
+                break;
+              }
+            }
+          }
+        }
       }
 
       if (!managerId) {
