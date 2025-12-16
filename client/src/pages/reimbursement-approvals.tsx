@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
-import { Check, X } from "lucide-react";
+import { Check, X, Paperclip } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -196,6 +196,7 @@ export default function ReimbursementApprovals() {
                   <TableHead>Date</TableHead>
                   <TableHead>Amount</TableHead>
                   <TableHead>Description</TableHead>
+                  <TableHead>Attachment</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Actions</TableHead>
                 </TableRow>
@@ -210,6 +211,7 @@ export default function ReimbursementApprovals() {
                         <TableCell><Skeleton className="h-4 w-24" /></TableCell>
                         <TableCell><Skeleton className="h-4 w-20" /></TableCell>
                         <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                        <TableCell><Skeleton className="h-4 w-8" /></TableCell>
                         <TableCell><Skeleton className="h-5 w-20 rounded-full" /></TableCell>
                         <TableCell><Skeleton className="h-8 w-24" /></TableCell>
                       </TableRow>
@@ -217,7 +219,7 @@ export default function ReimbursementApprovals() {
                   </>
                 ) : error ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8 text-destructive">
+                    <TableCell colSpan={8} className="text-center py-8 text-destructive">
                       Error loading reimbursements: {error instanceof Error ? error.message : 'Unknown error'}
                     </TableCell>
                   </TableRow>
@@ -229,6 +231,13 @@ export default function ReimbursementApprovals() {
                       <TableCell>{reimb.date}</TableCell>
                       <TableCell>₹{reimb.amount}</TableCell>
                       <TableCell className="max-w-xs truncate">{reimb.category}</TableCell>
+                      <TableCell>
+                        {reimb.attachment ? (
+                          <span className="text-green-600 font-bold">✓</span>
+                        ) : (
+                          <span className="text-red-600">✗</span>
+                        )}
+                      </TableCell>
                       <TableCell>{getStatusBadge(reimb.status)}</TableCell>
                       <TableCell>
                         <div className="flex gap-2">
@@ -260,7 +269,7 @@ export default function ReimbursementApprovals() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                       No pending reimbursements
                     </TableCell>
                   </TableRow>

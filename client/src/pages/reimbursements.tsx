@@ -158,9 +158,14 @@ export default function Reimbursements() {
                       </TableCell>
                       <TableCell>
                         {claim.attachment ? (
-                          <Button variant="ghost" size="sm">
-                            <Paperclip className="h-4 w-4" />
-                          </Button>
+                          <div className="flex items-center gap-1">
+                            <Button variant="ghost" size="sm">
+                              <Paperclip className="h-4 w-4" />
+                            </Button>
+                            {(claim.status === 'Approved' || claim.status === 'Manager Approved') && (
+                              <span className="text-green-600 font-bold">✓</span>
+                            )}
+                          </div>
                         ) : (
                           '-'
                         )}
