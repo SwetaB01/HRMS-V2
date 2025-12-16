@@ -58,22 +58,6 @@ export default function Approvals() {
     enabled: currentUser?.accessLevel !== 'Employee',
   });
 
-  // Filter attendance records for the current manager
-  const pendingAttendance = allAttendance?.filter(att => {
-    // Show all for Admin
-    if (currentUser?.accessLevel === 'Admin') {
-      return true;
-    }
-
-    // For managers, show only attendance from their subordinates
-    if (currentUser?.accessLevel === 'Manager') {
-      const employee = employees?.find(emp => emp.id === att.userId);
-      return employee?.managerId === currentUser?.id;
-    }
-
-    return false;
-  }) || [];
-
   const { data: reimbursements = [], isLoading: isLoadingReimbursements } = useQuery<Reimbursement[]>({
     queryKey: ["/api/reimbursements"],
     enabled: !!currentUser,
@@ -373,39 +357,27 @@ export default function Approvals() {
       return true;
     }
 
-    // For managers, show regularizations assigned to them
+    // For managers, show regularizations assigned to them OR from their direct reports
     if (currentUser?.accessLevel === 'Manager') {
-      console.log('Checking regularization:', {
-        attendanceId: att.id,
-        userId: att.userId,
-        regularizationApprovedBy: att.regularizationApprovedBy,
-        currentUserId: currentUser?.id,
-        matches: att.regularizationApprovedBy === currentUser?.id
-      });
-
       // Primary check: regularization assigned to this manager
       if (att.regularizationApprovedBy === currentUser?.id) {
-        console.log('Regularization matches current manager - including');
         return true;
       }
 
-      // Secondary check: employee is in the same department (fallback for old records)
+      // Secondary check: employee reports to this manager (direct report check)
       const employee = employees.find(emp => emp.id === att.userId);
+      if (employee?.managerId === currentUser?.id) {
+        return true;
+      }
+
+      // Tertiary check: employee is in the same department (fallback)
       if (employee && currentUser.departmentId && employee.departmentId === currentUser.departmentId) {
-        console.log('Regularization from same department - including');
         return true;
       }
     }
 
     return false;
   }) : [];
-
-  console.log('Pending regularizations filtered:', {
-    total: allAttendance?.length || 0,
-    pending: pendingRegularizations.length,
-    currentUser: currentUser?.id,
-    accessLevel: currentUser?.accessLevel
-  });
 
   return (
     <div className="space-y-6">
