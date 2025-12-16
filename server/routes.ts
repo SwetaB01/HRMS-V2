@@ -178,6 +178,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         accessLevel,
         roleId: user.roleId,
         departmentId: user.departmentId,
+        managerId: user.managerId,
       };
 
       res.json(userResponse);

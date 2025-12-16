@@ -38,7 +38,7 @@ import {
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { IndianRupee, Calendar, CreditCard, Plus, Building, Edit2 } from "lucide-react";
+import { IndianRupee, Calendar, CreditCard, Plus, Building, Edit2, Users } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import {
   Dialog,
@@ -228,6 +228,35 @@ export default function ProfilePage() {
     },
   });
 
+  // Fetch user data
+  const { data: user, isLoading: isLoadingUser } = useQuery<UserProfile>({
+    queryKey: ["/api/auth/me"],
+  });
+
+  // Fetch departments data
+  const { data: departments } = useQuery<Department[]>({
+    queryKey: ["/api/departments"],
+  });
+
+  // Fetch employees data
+  const { data: employees } = useQuery<Employee[]>({
+    queryKey: ["/api/employees"],
+  });
+
+  // Helper function to get department name
+  const getDepartmentName = (departmentId: string | null | undefined) => {
+    if (!departmentId || !departments) return "Not Assigned";
+    const department = departments.find(d => d.id === departmentId);
+    return department ? department.name : "Not Assigned";
+  };
+
+  // Helper function to get manager name
+  const getManagerName = (managerId: string | null | undefined) => {
+    if (!managerId || !employees) return "Not Assigned";
+    const manager = employees.find(e => e.id === managerId);
+    return manager ? `${manager.firstName} ${manager.lastName}` : "Not Assigned";
+  };
+
   useEffect(() => {
     const user = JSON.parse(localStorage.getItem('currentUser') || '{}');
     setCurrentUser(user);
@@ -292,8 +321,10 @@ export default function ProfilePage() {
     }
   };
 
-  if (!currentUser) {
-    return <div>Loading...</div>;
+  if (!user) {
+    return <div className="flex justify-center items-center h-screen">
+      <Skeleton className="w-full h-screen" />
+    </div>;
   }
 
   return (
@@ -312,10 +343,10 @@ export default function ProfilePage() {
             <CardDescription>Your basic details</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {currentUser.photo && (
+            {user.photo && (
               <div className="flex justify-center">
                 <img
-                  src={currentUser.photo}
+                  src={user.photo}
                   alt="Profile"
                   className="w-32 h-32 rounded-full object-cover border-4 border-gray-200"
                 />
@@ -324,24 +355,51 @@ export default function ProfilePage() {
             <div>
               <p className="text-sm text-muted-foreground">Name</p>
               <p className="font-medium">
-                {currentUser.firstName} {currentUser.middleName} {currentUser.lastName}
+                {user.firstName} {user.middleName} {user.lastName}
               </p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Email</p>
-              <p className="font-medium">{currentUser.email}</p>
+              <p className="font-medium">{user.email}</p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Username</p>
-              <p className="font-medium">{currentUser.username}</p>
+              <p className="font-medium">{user.username}</p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Phone</p>
-              <p className="font-medium">{currentUser.phone || 'Not provided'}</p>
+              <p className="font-medium">{user.phone || 'Not provided'}</p>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Status</p>
-              <p className="font-medium">{currentUser.status}</p>
+              <p className="font-medium">{user.status}</p>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <Shield className="h-5 w-5 text-muted-foreground mt-0.5" />
+              <div>
+                <p className="text-sm text-muted-foreground">Role</p>
+                <p className="font-medium">{user.roleName}</p>
+                <Badge variant="outline" className="mt-1">
+                  {user.accessLevel}
+                </Badge>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <Building className="h-5 w-5 text-muted-foreground mt-0.5" />
+              <div>
+                <p className="text-sm text-muted-foreground">Department</p>
+                <p className="font-medium">{getDepartmentName(user.departmentId)}</p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <Users className="h-5 w-5 text-muted-foreground mt-0.5" />
+              <div>
+                <p className="text-sm text-muted-foreground">Manager</p>
+                <p className="font-medium">{getManagerName(user.managerId)}</p>
+              </div>
             </div>
           </CardContent>
         </Card>
