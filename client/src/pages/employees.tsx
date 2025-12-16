@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Pencil, Trash2, Search, CalendarDays } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Plus, Pencil, Trash2, Search, CalendarDays, IndianRupee } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -18,10 +18,19 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { UserProfile, UserRole, Department } from "@shared/schema";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { UserProfile, Department, SalaryComponent } from "@shared/schema";
 import { EmployeeForm } from "@/components/employee-form";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
@@ -36,11 +45,17 @@ export default function Employees() {
   const [leaveYear, setLeaveYear] = useState(new Date().getFullYear().toString());
   const { toast } = useToast();
 
+  // State for salary assignment dialog
+  const [isSalaryDialogOpen, setIsSalaryDialogOpen] = useState(false);
+  const [salaryEmployee, setSalaryEmployee] = useState<UserProfile | null>(null);
+  const [salaryComponents, setSalaryComponents] = useState<Array<{ componentId: string; amount: string }>>([]);
+
+
   const { data: employees, isLoading } = useQuery<UserProfile[]>({
     queryKey: ["/api/employees"],
   });
 
-  const { data: roles } = useQuery<UserRole[]>({
+  const { data: roles } = useQuery<any[]>({
     queryKey: ["/api/roles"],
   });
 
@@ -50,6 +65,10 @@ export default function Employees() {
 
   const { data: leaveTypes } = useQuery<any[]>({
     queryKey: ["/api/leave-types"],
+  });
+
+  const { data: availableComponents } = useQuery<SalaryComponent[]>({
+    queryKey: ["/api/salary-components"],
   });
 
   const { data: currentUser, isLoading: isLoadingUser } = useQuery<{
@@ -85,6 +104,7 @@ export default function Employees() {
     mutationFn: async (id: string) => {
       const response = await fetch(`/api/employees/${id}`, {
         method: 'DELETE',
+        credentials: "include",
       });
       if (!response.ok) {
         const error = await response.json();
@@ -96,6 +116,40 @@ export default function Employees() {
       toast({
         title: "Success",
         description: "Employee deleted successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Mutation for assigning salary components
+  const assignSalaryMutation = useMutation({
+    mutationFn: async ({ userId, components }: { userId: string; components: Array<{ componentId: string; amount: string }> }) => {
+      const response = await fetch(`/api/employees/${userId}/compensation/bulk`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ components }),
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || "Failed to assign salary");
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/employees"] });
+      setIsSalaryDialogOpen(false);
+      setSalaryComponents([]);
+      setSalaryEmployee(null);
+      toast({
+        title: "Success",
+        description: "Salary components assigned successfully",
       });
     },
     onError: (error: Error) => {
@@ -150,6 +204,35 @@ export default function Employees() {
       deleteMutation.mutate(employee.id);
     }
   };
+
+  // Handler for saving salary components
+  const handleSaveSalary = () => {
+    if (!salaryEmployee) return;
+
+    const validComponents = salaryComponents.filter(c => c.componentId && c.amount && parseFloat(c.amount) > 0);
+
+    if (validComponents.length === 0) {
+      toast({
+        title: "Error",
+        description: "Please add at least one salary component",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    assignSalaryMutation.mutate({
+      userId: salaryEmployee.id,
+      components: validComponents,
+    });
+  };
+
+  // Handler to open salary assignment dialog
+  const handleAssignSalary = (employee: UserProfile) => {
+    setSalaryEmployee(employee);
+    setSalaryComponents([{ componentId: '', amount: '' }]); // Initialize with one empty component
+    setIsSalaryDialogOpen(true);
+  };
+
 
   const filteredEmployees = employees?.filter((emp) =>
     `${emp.firstName} ${emp.lastName} ${emp.email} ${emp.username}`
@@ -311,6 +394,15 @@ export default function Employees() {
                       >
                         <CalendarDays className="h-4 w-4" />
                       </Button>
+                      {/* Button to open salary assignment dialog */}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleAssignSalary(employee)}
+                        title="Assign Salary"
+                      >
+                        <IndianRupee className="h-4 w-4" />
+                      </Button>
                       <Button
                         variant="ghost"
                         size="icon"
@@ -431,6 +523,114 @@ export default function Employees() {
           </DialogContent>
         </Dialog>
       )}
+
+      {/* Salary Assignment Dialog */}
+      <Dialog open={isSalaryDialogOpen} onOpenChange={setIsSalaryDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Assign Salary Components</DialogTitle>
+            <DialogDescription>
+              {salaryEmployee && `Add salary components for ${salaryEmployee.firstName} ${salaryEmployee.lastName}. All amounts should be annual values.`}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-muted-foreground">
+                Define salary structure with annual amounts
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setSalaryComponents([...salaryComponents, { componentId: '', amount: '' }])}
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Add Component
+              </Button>
+            </div>
+
+            {salaryComponents.length === 0 && (
+              <p className="text-sm text-muted-foreground text-center py-4 border rounded-md bg-muted/50">
+                No salary components added. Click "Add Component" to define the salary structure.
+              </p>
+            )}
+
+            {salaryComponents.length > 0 && (
+              <div className="space-y-3">
+                {salaryComponents.map((component, index) => (
+                  <div key={index} className="flex gap-4 items-start">
+                    <div className="flex-1">
+                      <Label className="text-sm font-medium mb-1 block">Component</Label>
+                      <Select
+                        value={component.componentId}
+                        onValueChange={(value) => {
+                          const updated = [...salaryComponents];
+                          updated[index].componentId = value;
+                          setSalaryComponents(updated);
+                        }}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select component" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {availableComponents?.map((comp) => (
+                            <SelectItem key={comp.id} value={comp.id}>
+                              {comp.name} ({comp.type})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex-1">
+                      <Label className="text-sm font-medium mb-1 block">Annual Amount</Label>
+                      <Input
+                        type="number"
+                        placeholder="0.00"
+                        value={component.amount}
+                        onChange={(e) => {
+                          const updated = [...salaryComponents];
+                          updated[index].amount = e.target.value;
+                          setSalaryComponents(updated);
+                        }}
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="mt-6"
+                      onClick={() => {
+                        const updated = salaryComponents.filter((_, i) => i !== index);
+                        setSalaryComponents(updated);
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setIsSalaryDialogOpen(false);
+                setSalaryComponents([]);
+                setSalaryEmployee(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSaveSalary}
+              disabled={assignSalaryMutation.isPending}
+            >
+              {assignSalaryMutation.isPending ? "Saving..." : "Save Salary"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

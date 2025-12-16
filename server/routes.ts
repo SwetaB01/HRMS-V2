@@ -2739,6 +2739,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Bulk assign salary components to an employee
+  app.post("/api/employees/:userId/compensation/bulk", allowRoles('HR', 'Admin'), async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const { components } = req.body;
+
+      if (!Array.isArray(components) || components.length === 0) {
+        return res.status(400).json({ message: "Components array is required" });
+      }
+
+      // Verify employee exists
+      const employee = await storage.getUserProfile(userId);
+      if (!employee) {
+        return res.status(404).json({ message: "Employee not found" });
+      }
+
+      // Create all compensation entries
+      const results = [];
+      const today = new Date().toISOString().split('T')[0];
+
+      for (const component of components) {
+        if (component.componentId && component.amount) {
+          const compensation = await storage.createEmployeeCompensation({
+            userId,
+            componentId: component.componentId,
+            amount: component.amount,
+            effectiveFrom: today,
+            effectiveTo: null,
+            isActive: true,
+          });
+          results.push(compensation);
+        }
+      }
+
+      res.json({
+        message: `Added ${results.length} salary components to ${employee.firstName} ${employee.lastName}`,
+        components: results,
+      });
+    } catch (error: any) {
+      console.error('Failed to bulk assign compensation:', error);
+      res.status(500).json({ message: error.message || "Failed to assign compensation" });
+    }
+  });
+
   app.post("/api/employees/:userId/compensation", allowRoles('HR', 'Admin'), async (req, res) => {
     try {
       const { userId } = req.params;
