@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
@@ -70,32 +69,32 @@ export default function ReimbursementApprovals() {
 
   const handleApprove = async () => {
     if (!selectedReimbursement) return;
-    
+
     // Check if attachment exists
     if (!selectedReimbursement.attachment) {
       alert('Cannot approve: No attachment found. Employee must upload a bill/receipt first.');
       return;
     }
-    
+
     setIsSubmitting(true);
     try {
       // Determine endpoint based on user role (Accountant always uses accountant endpoint)
       const endpoint = currentUser?.accessLevel === 'Accountant'
         ? `/api/reimbursements/${selectedReimbursement.id}/approve-accountant`
         : `/api/reimbursements/${selectedReimbursement.id}/approve-manager`;
-      
+
       const response = await fetch(endpoint, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({ comments }),
       });
-      
+
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.message || "Failed to approve reimbursement");
       }
-      
+
       queryClient.invalidateQueries({ queryKey: ["/api/reimbursements"] });
       setIsApproveDialogOpen(false);
       setComments("");
@@ -111,7 +110,7 @@ export default function ReimbursementApprovals() {
 
   const handleReject = async () => {
     if (!selectedReimbursement || !comments.trim()) return;
-    
+
     setIsSubmitting(true);
     try {
       const response = await fetch(`/api/reimbursements/${selectedReimbursement.id}/reject`, {
@@ -120,12 +119,12 @@ export default function ReimbursementApprovals() {
         credentials: "include",
         body: JSON.stringify({ comments }),
       });
-      
+
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.message || "Failed to reject reimbursement");
       }
-      
+
       queryClient.invalidateQueries({ queryKey: ["/api/reimbursements"] });
       setIsRejectDialogOpen(false);
       setComments("");
