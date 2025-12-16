@@ -2,7 +2,7 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { seedDatabase } from "./seed";
-import { warmupDatabase, keepConnectionAlive, runCustomMigrations } from "./db";
+import { warmupDatabase, keepConnectionAlive, runCustomMigrations, db } from "./db";
 
 const app = express();
 
@@ -57,6 +57,7 @@ app.use((req, res, next) => {
   console.log('Running custom migrations...');
   const fs = await import('fs');
   const path = await import('path');
+  const { sql: sqlTemplate } = await import('drizzle-orm');
 
   const migrationsDir = path.join(process.cwd(), 'migrations');
   const migrationFiles = [
@@ -67,8 +68,8 @@ app.use((req, res, next) => {
   for (const file of migrationFiles) {
     const filePath = path.join(migrationsDir, file);
     if (fs.existsSync(filePath)) {
-      const sql = fs.readFileSync(filePath, 'utf-8');
-      await db.execute(sql);
+      const migrationSql = fs.readFileSync(filePath, 'utf-8');
+      await db.execute(sqlTemplate.raw(migrationSql));
       console.log(`Executed migration: ${file}`);
     }
   }
