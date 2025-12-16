@@ -67,14 +67,15 @@ export default function ReimbursementApprovals() {
     return employee ? `${employee.firstName} ${employee.lastName}` : "Employee";
   };
 
-  const handleApprove = async (isManager: boolean) => {
+  const handleApprove = async () => {
     if (!selectedReimbursement) return;
     
     setIsSubmitting(true);
     try {
-      const endpoint = isManager 
-        ? `/api/reimbursements/${selectedReimbursement.id}/approve-manager`
-        : `/api/reimbursements/${selectedReimbursement.id}/approve-accountant`;
+      // Determine endpoint based on user role (Accountant always uses accountant endpoint)
+      const endpoint = currentUser?.accessLevel === 'Accountant'
+        ? `/api/reimbursements/${selectedReimbursement.id}/approve-accountant`
+        : `/api/reimbursements/${selectedReimbursement.id}/approve-manager`;
       
       const response = await fetch(endpoint, {
         method: "PATCH",
@@ -134,17 +135,32 @@ export default function ReimbursementApprovals() {
   const getStatusBadge = (status: string) => {
     const variants: Record<string, "default" | "secondary" | "destructive"> = {
       "Pending": "secondary",
-      "Approved by Manager": "default",
-      "Approved by Accountant": "default",
+      "Manager Approved": "default",
+      "Approved": "default",
       "Rejected by Manager": "destructive",
       "Rejected by Accountant": "destructive",
     };
     return <Badge variant={variants[status] || "secondary"}>{status}</Badge>;
   };
 
-  const pendingReimbursements = reimbursements?.filter(r => 
-    r.status === 'Pending' || r.status === 'Approved by Manager'
-  ) || [];
+  const pendingReimbursements = reimbursements?.filter(r => {
+    // Never show user's own reimbursements in approvals
+    if (r.userId === currentUser?.id) {
+      return false;
+    }
+
+    // For Accountants, show only manager approved ones
+    if (currentUser?.accessLevel === 'Accountant') {
+      return r.status === 'Manager Approved';
+    }
+
+    // For Admins, show both pending and manager approved
+    if (currentUser?.accessLevel === 'Admin') {
+      return r.status === 'Pending' || r.status === 'Manager Approved';
+    }
+
+    return false;
+  }) || [];
 
   if (currentUser?.accessLevel !== 'Accountant' && currentUser?.accessLevel !== 'Admin') {
     return (
@@ -282,7 +298,7 @@ export default function ReimbursementApprovals() {
                 Cancel
               </Button>
               <Button 
-                onClick={() => handleApprove(selectedReimbursement?.status === 'Pending')} 
+                onClick={handleApprove} 
                 disabled={isSubmitting}
               >
                 {isSubmitting ? "Approving..." : "Approve"}

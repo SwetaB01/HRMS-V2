@@ -620,7 +620,7 @@ export class PostgresStorage implements IStorage {
   async approveReimbursementByManager(id: string, managerId: string, comments?: string): Promise<Reimbursement | undefined> {
     const [updated] = await db.update(reimbursements)
       .set({
-        status: 'Approved by Manager',
+        status: 'Manager Approved',
         managerApprovalDate: new Date(),
         managerComments: comments || null,
       })
@@ -632,7 +632,7 @@ export class PostgresStorage implements IStorage {
   async approveReimbursementByAccountant(id: string, accountantId: string, comments?: string): Promise<Reimbursement | undefined> {
     const [updated] = await db.update(reimbursements)
       .set({
-        status: 'Approved by Accountant',
+        status: 'Approved',
         accountantId,
         accountantApprovalDate: new Date(),
         accountantComments: comments || null,
