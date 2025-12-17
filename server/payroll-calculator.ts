@@ -131,6 +131,7 @@ export class PayrollCalculator {
     let basicSalary = 0;
     let allowances = 0;
     let deductions = 0;
+    const earningComponents: Array<{ name: string; amount: number }> = [];
 
     for (const record of compensationRecords) {
       // Annual amount stored in DB, convert to monthly
@@ -138,29 +139,39 @@ export class PayrollCalculator {
       const monthlyAmount = annualAmount / 12;
       const component = record.salary_components;
 
-      if (component.name.toLowerCase().includes('basic')) {
-        basicSalary += monthlyAmount;
-      } else if (component.type === 'Earning') {
-        allowances += monthlyAmount;
+      if (component.type === 'Earning') {
+        // Store all earnings for later processing
+        earningComponents.push({ name: component.name, amount: monthlyAmount });
+        
+        // Check if this is basic salary
+        if (component.name.toLowerCase().includes('basic')) {
+          basicSalary += monthlyAmount;
+        } else {
+          allowances += monthlyAmount;
+        }
       } else if (component.type === 'Deduction') {
         deductions += monthlyAmount;
       }
     }
 
-    // If no basic salary found, check if ANY compensation exists
-    if (basicSalary === 0 && compensationRecords.length === 0) {
+    // If no compensation records at all
+    if (compensationRecords.length === 0) {
       throw new Error('No compensation components found for employee. Please add salary components first.');
     }
 
-    // If there are components but no basic salary, use the first earning as basic
-    if (basicSalary === 0 && allowances > 0) {
-      basicSalary = allowances;
-      allowances = 0;
+    // If no basic salary found but we have earnings, treat the largest earning as basic
+    if (basicSalary === 0 && earningComponents.length > 0) {
+      // Find the largest earning component to use as basic
+      earningComponents.sort((a, b) => b.amount - a.amount);
+      basicSalary = earningComponents[0].amount;
+      
+      // Recalculate allowances (sum of all other earnings)
+      allowances = earningComponents.slice(1).reduce((sum, comp) => sum + comp.amount, 0);
     }
 
-    // Still no salary? Set a minimal default to prevent errors
-    if (basicSalary === 0) {
-      throw new Error('No salary components found for employee. Please configure employee compensation.');
+    // Still no salary components?
+    if (basicSalary === 0 && earningComponents.length === 0) {
+      throw new Error('No earning components found for employee. Please configure employee compensation with at least one earning component.');
     }
 
     return { basicSalary, allowances, deductions };
