@@ -234,6 +234,9 @@ export const reimbursements = pgTable("reimbursements", {
   accountantId: varchar("accountant_id").references(() => userProfiles.id),
   accountantApprovalDate: timestamp("accountant_approval_date"),
   accountantComments: text("accountant_comments"),
+  paymentStatus: text("payment_status").default("Pending"),
+  paymentDate: timestamp("payment_date"),
+  paymentReference: text("payment_reference"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

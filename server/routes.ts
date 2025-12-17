@@ -2435,7 +2435,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Check if attachment exists and set appropriate status
       const hasAttachment = existingReimbursement.attachment && existingReimbursement.attachment.trim() !== '';
-      const finalStatus = hasAttachment ? 'Approved' : 'Missing File';
+      const finalStatus = hasAttachment ? 'Payment in Progress' : 'Missing File';
 
       const reimbursement = await storage.approveReimbursementByAccountant(id, accountantId, comments, finalStatus);
       if (!reimbursement) {
@@ -2455,7 +2455,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             reimbTypeName,
             reimbursement.amount,
             finalStatus,
-            comments || (hasAttachment ? 'Approved' : 'Missing attachment file')
+            comments || (hasAttachment ? 'Approved and payment in progress' : 'Missing attachment file')
           );
         }
       } catch (emailError) {
@@ -2508,6 +2508,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(reimbursement);
     } catch (error) {
       res.status(500).json({ message: "Failed to reject reimbursement" });
+    }
+  });
+
+  // Mark reimbursement payment as completed
+  app.patch("/api/reimbursements/:id/complete-payment", allowRoles('Accountant', 'Admin'), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { paymentReference } = req.body;
+
+      const reimbursement = await storage.getReimbursement(id);
+      if (!reimbursement) {
+        return res.status(404).json({ message: "Reimbursement not found" });
+      }
+
+      if (reimbursement.status !== 'Payment in Progress') {
+        return res.status(400).json({ message: "Reimbursement is not in payment in progress status" });
+      }
+
+      const updated = await storage.completeReimbursementPayment(id, paymentReference);
+      if (!updated) {
+        return res.status(404).json({ message: "Failed to update payment status" });
+      }
+
+      // Send email notification to employee
+      try {
+        const employee = await storage.getUserProfile(updated.userId);
+        const reimbTypes = await storage.getAllReimbursementTypes();
+        const reimbTypeName = reimbTypes.find(rt => rt.id === updated.reimbursementTypeId)?.name || 'Expense';
+
+        if (employee && employee.email) {
+          await emailService.sendReimbursementApprovalNotification(
+            employee.email,
+            `${employee.firstName} ${employee.lastName}`,
+            reimbTypeName,
+            updated.amount,
+            'Paid',
+            `Payment completed. Reference: ${paymentReference || 'N/A'}`
+          );
+        }
+      } catch (emailError) {
+        console.error('Failed to send payment completion email:', emailError);
+      }
+
+      res.json(updated);
+    } catch (error) {
+      console.error('Failed to complete payment:', error);
+      res.status(500).json({ message: "Failed to complete payment" });
     }
   });
 

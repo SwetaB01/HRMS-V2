@@ -143,6 +143,8 @@ export default function ReimbursementApprovals() {
       "Pending": "secondary",
       "Manager Approved": "default",
       "Approved": "default",
+      "Payment in Progress": "default",
+      "Paid": "default",
       "Missing File": "destructive",
       "Rejected by Manager": "destructive",
       "Rejected by Accountant": "destructive",

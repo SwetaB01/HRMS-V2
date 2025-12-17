@@ -636,6 +636,20 @@ export class PostgresStorage implements IStorage {
         accountantId,
         accountantApprovalDate: new Date(),
         accountantComments: comments || null,
+        paymentStatus: status === 'Payment in Progress' ? 'In Progress' : 'Pending',
+      })
+      .where(eq(reimbursements.id, id))
+      .returning();
+    return updated;
+  }
+
+  async completeReimbursementPayment(id: string, paymentReference?: string): Promise<Reimbursement | undefined> {
+    const [updated] = await db.update(reimbursements)
+      .set({
+        status: 'Paid',
+        paymentStatus: 'Completed',
+        paymentDate: new Date(),
+        paymentReference: paymentReference || null,
       })
       .where(eq(reimbursements.id, id))
       .returning();
