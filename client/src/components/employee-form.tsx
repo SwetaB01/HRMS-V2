@@ -378,24 +378,6 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
         }
       }
 
-      // Assign manager if the current user is an admin and is assigning a manager
-      if (currentUser?.accessLevel === "Admin" && savedEmployee.id && data.managerId) {
-        try {
-          await fetch(`/api/employees/${savedEmployee.id}/assign-manager`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ managerId: data.managerId }),
-          });
-        } catch (error: any) {
-          console.error("Failed to assign manager:", error);
-          toast({
-            title: "Error",
-            description: `Failed to assign manager: ${error.message}`,
-            variant: "destructive",
-          });
-        }
-      }
-
       onSuccess();
     } catch (error: any) {
       console.error('Failed to save employee:', error);
