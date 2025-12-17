@@ -316,7 +316,17 @@ export function EmployeeForm({ employee, onSuccess }: EmployeeFormProps) {
       if (submitData.middleName === "") submitData.middleName = null;
       if (submitData.departmentId === "") submitData.departmentId = null;
       if (submitData.roleId === "") submitData.roleId = null;
-      if (submitData.managerId === "") submitData.managerId = null; // Handle empty managerId
+      
+      // Handle managerId - if current user is Admin, include it in the payload
+      if (currentUser?.accessLevel === "Admin") {
+        if (submitData.managerId === "") {
+          submitData.managerId = null;
+        }
+        // If managerId is set, keep it in the payload
+      } else {
+        // If not admin, remove managerId from payload to avoid unauthorized changes
+        delete submitData.managerId;
+      }
 
       const endpoint = employee
         ? `/api/employees/${employee.id}`

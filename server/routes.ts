@@ -392,30 +392,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Handle manager assignment separately if managerId is provided
+      let finalEmployee = employee;
       if (managerId !== undefined) {
         if (managerId === "" || managerId === null) {
           // Clear the manager assignment
-          await storage.updateUserProfile(id, { managerId: null });
+          const clearedEmployee = await storage.updateUserProfile(id, { managerId: null });
+          if (clearedEmployee) {
+            finalEmployee = clearedEmployee;
+          }
         } else {
           // Assign the manager using the proper validation logic
           try {
-            await storage.assignManager(id, managerId);
+            const assignedEmployee = await storage.assignManager(id, managerId);
+            if (assignedEmployee) {
+              finalEmployee = assignedEmployee;
+            }
           } catch (error: any) {
             console.error('Manager assignment error:', error);
-            // Continue with the response even if manager assignment fails
-            // The user will see the updated employee data
+            // If manager assignment fails, return error
+            return res.status(400).json({ 
+              message: error.message || "Failed to assign manager" 
+            });
           }
         }
       }
 
-      // Fetch the updated employee to get the latest managerId
-      const updatedEmployee = await storage.getUserProfile(id);
-      if (!updatedEmployee) {
-        return res.status(404).json({ message: "Employee not found" });
-      }
-
       // Return employee data without password hash
-      const { passwordHash, ...employeeData } = updatedEmployee;
+      const { passwordHash, ...employeeData } = finalEmployee;
       res.json(employeeData);
     } catch (error: any) {
       console.error('Employee update error:', error);
