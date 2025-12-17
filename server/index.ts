@@ -60,13 +60,14 @@ app.use((req, res, next) => {
   const { sql: sqlTemplate } = await import('drizzle-orm');
 
   const migrationsDir = path.join(process.cwd(), 'migrations');
-  const migrationFiles = [
+  const migrations = [
     '0001_add_salary_components.sql',
     '0002_add_employee_bank_details.sql',
-    '0003_fix_payroll_columns.sql'
+    '0003_fix_payroll_columns.sql',
+    '0006_add_new_leave_types.sql'
   ];
 
-  for (const file of migrationFiles) {
+  for (const file of migrations) {
     const filePath = path.join(migrationsDir, file);
     if (fs.existsSync(filePath)) {
       const migrationSql = fs.readFileSync(filePath, 'utf-8');
