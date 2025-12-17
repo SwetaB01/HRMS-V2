@@ -12,31 +12,48 @@ export default function Reports() {
   const { toast } = useToast();
   const [generatingReport, setGeneratingReport] = useState<string | null>(null);
 
-  // Fetch all necessary data
+  // Fetch all necessary data - Super Admin sees all, others see only their own
   const { data: employees = [] } = useQuery<any[]>({
     queryKey: ["/api/employees"],
-    enabled: user?.accessLevel === 'Admin',
+    enabled: !!user,
   });
 
-  const { data: attendance = [] } = useQuery<any[]>({
+  const { data: allAttendance = [] } = useQuery<any[]>({
     queryKey: ["/api/attendance"],
-    enabled: user?.accessLevel === 'Admin',
+    enabled: !!user,
   });
 
-  const { data: leaves = [] } = useQuery<any[]>({
+  const { data: allLeaves = [] } = useQuery<any[]>({
     queryKey: ["/api/leaves"],
-    enabled: user?.accessLevel === 'Admin',
+    enabled: !!user,
   });
 
-  const { data: reimbursements = [] } = useQuery<any[]>({
+  const { data: allReimbursements = [] } = useQuery<any[]>({
     queryKey: ["/api/reimbursements"],
-    enabled: user?.accessLevel === 'Admin',
+    enabled: !!user,
   });
 
-  const { data: payrolls = [] } = useQuery<any[]>({
+  const { data: allPayrolls = [] } = useQuery<any[]>({
     queryKey: ["/api/payroll"],
-    enabled: user?.accessLevel === 'Admin',
+    enabled: !!user,
   });
+
+  // Filter data based on user role
+  const attendance = user?.accessLevel === 'Admin' 
+    ? allAttendance 
+    : allAttendance.filter((a: any) => a.userId === user?.id);
+  
+  const leaves = user?.accessLevel === 'Admin'
+    ? allLeaves
+    : allLeaves.filter((l: any) => l.userId === user?.id);
+  
+  const reimbursements = user?.accessLevel === 'Admin'
+    ? allReimbursements
+    : allReimbursements.filter((r: any) => r.userId === user?.id);
+  
+  const payrolls = user?.accessLevel === 'Admin'
+    ? allPayrolls
+    : allPayrolls.filter((p: any) => p.userId === user?.id);
 
   const generateAttendanceReport = () => {
     setGeneratingReport('attendance');
@@ -272,14 +289,14 @@ export default function Reports() {
     },
   ];
 
-  // Only admins can access reports
-  if (user?.accessLevel !== 'Admin') {
+  // All authenticated users can access reports (filtered by role)
+  if (!user) {
     return (
       <div className="space-y-6">
         <div>
           <h1 className="text-3xl font-semibold mb-1">Reports</h1>
           <p className="text-muted-foreground">
-            You don't have permission to access reports.
+            Please log in to access reports.
           </p>
         </div>
       </div>
@@ -291,7 +308,9 @@ export default function Reports() {
       <div>
         <h1 className="text-3xl font-semibold mb-1">Reports</h1>
         <p className="text-muted-foreground">
-          Generate and download comprehensive reports
+          {user?.accessLevel === 'Admin' 
+            ? 'Generate and download comprehensive reports for all employees'
+            : 'Generate and download your personal reports'}
         </p>
       </div>
 
