@@ -309,8 +309,8 @@ export const payrolls = pgTable("payrolls", {
 
 export const insertPayrollSchema = createInsertSchema(payrolls).omit({ 
   id: true, 
-  generated_at: true,
-  approved_at: true
+  generatedAt: true,
+  approvedAt: true
 });
 export type InsertPayroll = z.infer<typeof insertPayrollSchema>;
 export type Payroll = typeof payrolls.$inferSelect;
