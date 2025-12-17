@@ -2165,6 +2165,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Delete all leave quotas from all employees - HR and Admin only
+  app.delete("/api/leave-quota/delete-all", requireHROrAdmin, async (req, res) => {
+    try {
+      await storage.deleteAllLeaveLedgers();
+      res.json({
+        message: "All leave quotas deleted successfully"
+      });
+    } catch (error: any) {
+      console.error('Failed to delete all leave quotas:', error);
+      res.status(500).json({ message: error.message || "Failed to delete leave quotas" });
+    }
+  });
+
   // Holiday Routes - All authenticated users can view
   app.get("/api/holidays", requireAuth, async (req, res) => {
     try {

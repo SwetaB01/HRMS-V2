@@ -385,6 +385,10 @@ export class PostgresStorage implements IStorage {
     return ledger;
   }
 
+  async deleteAllLeaveLedgers(): Promise<void> {
+    await db.delete(leaveLedgers);
+  }
+
   async createLeaveLedger(ledger: InsertLeaveLedger): Promise<LeaveLedger> {
     const [newLedger] = await db.insert(leaveLedgers).values(ledger).returning();
     return newLedger;

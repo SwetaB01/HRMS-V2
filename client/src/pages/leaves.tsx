@@ -223,13 +223,37 @@ export default function Leaves() {
         </div>
         <div className="flex gap-2">
           {(currentUser?.accessLevel === 'Admin' || currentUser?.accessLevel === 'HR') && (
-            <Dialog open={isAssignQuotaDialogOpen} onOpenChange={setIsAssignQuotaDialogOpen}>
-              <DialogTrigger asChild>
-                <Button variant="outline">
-                  <Users className="h-4 w-4 mr-2" />
-                  Assign Quota to All
-                </Button>
-              </DialogTrigger>
+            <>
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  if (confirm('Are you sure you want to delete all leave quotas from all employees? This action cannot be undone.')) {
+                    try {
+                      const response = await fetch('/api/leave-quota/delete-all', {
+                        method: 'DELETE',
+                        credentials: 'include',
+                      });
+                      if (!response.ok) {
+                        const error = await response.json();
+                        throw new Error(error.message || 'Failed to delete leave quotas');
+                      }
+                      queryClient.invalidateQueries({ queryKey: ["/api/leave-balance"] });
+                      alert('All leave quotas deleted successfully');
+                    } catch (error: any) {
+                      alert(error.message || 'Failed to delete leave quotas');
+                    }
+                  }
+                }}
+              >
+                Delete All Quotas
+              </Button>
+              <Dialog open={isAssignQuotaDialogOpen} onOpenChange={setIsAssignQuotaDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button variant="outline">
+                    <Users className="h-4 w-4 mr-2" />
+                    Assign Quota to All
+                  </Button>
+                </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Assign Leave Quota to All Employees</DialogTitle>
@@ -291,6 +315,7 @@ export default function Leaves() {
                 </div>
               </DialogContent>
             </Dialog>
+            </>
           )}
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
             <DialogTrigger asChild>
