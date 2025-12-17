@@ -8,7 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 
 export default function Reports() {
-  const { user } = useUser();
+  const { data: user } = useUser();
   const { toast } = useToast();
   const [generatingReport, setGeneratingReport] = useState<string | null>(null);
 
