@@ -591,7 +591,7 @@ export class PostgresStorage implements IStorage {
   async checkIn(userId: string): Promise<Attendance> {
     const today = new Date().toISOString().split('T')[0];
     const existing = await this.getAttendanceByDate(userId, today);
-    
+
     if (existing) {
       throw new Error('Already checked in today');
     }
@@ -611,14 +611,14 @@ export class PostgresStorage implements IStorage {
         regularizationRequested: false,
       })
       .returning();
-    
+
     return newAttendance;
   }
 
   async checkOut(userId: string): Promise<Attendance | undefined> {
     const today = new Date().toISOString().split('T')[0];
     const existing = await this.getAttendanceByDate(userId, today);
-    
+
     if (!existing || existing.checkOut) {
       return undefined;
     }
@@ -635,7 +635,7 @@ export class PostgresStorage implements IStorage {
       })
       .where(eq(attendance.id, existing.id))
       .returning();
-    
+
     return updated;
   }
 
@@ -660,7 +660,7 @@ export class PostgresStorage implements IStorage {
 
   async getHierarchyTree(): Promise<any[]> {
     const allUsers = await this.getAllUserProfiles();
-    
+
     // Build hierarchy tree (simplified version)
     const buildTree = (parentId: string | null): any[] => {
       return allUsers
@@ -670,7 +670,7 @@ export class PostgresStorage implements IStorage {
           subordinates: buildTree(user.id)
         }));
     };
-    
+
     return buildTree(null);
   }
 
@@ -715,7 +715,8 @@ export class PostgresStorage implements IStorage {
   }
 
   async getAllHolidays(): Promise<Holiday[]> {
-    return await db.select().from(holidays);
+    const results = await db.select().from(holidays).orderBy(holidays.fromDate);
+    return results;
   }
 
   async createHoliday(holiday: InsertHoliday): Promise<Holiday> {
