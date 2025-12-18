@@ -596,7 +596,7 @@ export class PostgresStorage implements IStorage {
       throw new Error('Already checked in today');
     }
 
-    const [attendance] = await db.insert(attendance)
+    const [newAttendance] = await db.insert(attendance)
       .values({
         userId,
         attendanceDate: today,
@@ -612,7 +612,7 @@ export class PostgresStorage implements IStorage {
       })
       .returning();
     
-    return attendance;
+    return newAttendance;
   }
 
   async checkOut(userId: string): Promise<Attendance | undefined> {
