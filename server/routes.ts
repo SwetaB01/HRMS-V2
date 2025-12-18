@@ -1928,11 +1928,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
         halfDay: leave.halfDay
       });
 
-      // Update leave ledger FIRST - deduct used leaves
+      // Find the correct year's leave ledger to deduct from
+      // Get all ledgers for this user and leave type
+      const allLedgers = await storage.getLeaveLedgerByUser(leave.userId);
+      const ledgersForType = allLedgers.filter(l => l.leaveTypeId === leave.leaveTypeId);
+      
+      // Find the first ledger with available balance
+      let targetYear = new Date().getFullYear();
+      let targetLedger = null;
+      
+      for (const ledger of ledgersForType) {
+        const total = parseFloat(ledger.totalLeaves || '0');
+        const used = parseFloat(ledger.usedLeaves || '0');
+        const available = total - used;
+        
+        if (available >= leaveDays) {
+          targetYear = ledger.year;
+          targetLedger = ledger;
+          break;
+        }
+      }
+      
+      // If no ledger with sufficient balance found, check if any ledger exists at all
+      if (!targetLedger && ledgersForType.length > 0) {
+        // Use the most recent year's ledger even if balance is insufficient
+        targetLedger = ledgersForType.reduce((latest, current) => 
+          current.year > latest.year ? current : latest
+        );
+        targetYear = targetLedger.year;
+      }
+
+      console.log('Target year for leave deduction:', {
+        targetYear,
+        leaveDays,
+        hasLedger: !!targetLedger,
+        ledgerBalance: targetLedger ? {
+          total: targetLedger.totalLeaves,
+          used: targetLedger.usedLeaves
+        } : 'none'
+      });
+
+      // Update leave ledger FIRST - deduct used leaves from the correct year
       await storage.updateLeaveLedgerUsage(
         leave.userId,
         leave.leaveTypeId,
-        new Date().getFullYear(),
+        targetYear,
         leaveDays
       );
       console.log('Leave ledger updated successfully');
