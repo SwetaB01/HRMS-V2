@@ -302,11 +302,17 @@ export default function Leaves() {
         {leaveBalance && leaveBalance.length > 0 ? (
           leaveBalance.map((balance) => {
             const available = Number(balance.totalLeaves) - Number(balance.usedLeaves || 0);
+            const leaveTypeName = getLeaveTypeName(balance.leaveTypeId);
+            const isPublicHoliday = leaveTypeName === 'Public Holiday';
+            
             return (
               <Card key={balance.id}>
                 <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">
-                    {getLeaveTypeName(balance.leaveTypeId)}
+                    {leaveTypeName}
+                    {isPublicHoliday && (
+                      <span className="ml-1 text-xs text-muted-foreground">(Auto)</span>
+                    )}
                   </CardTitle>
                   <Calendar className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
@@ -317,6 +323,11 @@ export default function Leaves() {
                   <p className="text-xs text-muted-foreground">
                     of {balance.totalLeaves} available (used: {balance.usedLeaves || 0})
                   </p>
+                  {isPublicHoliday && (
+                    <p className="text-xs text-blue-600 mt-1">
+                      Based on your DOJ
+                    </p>
+                  )}
                 </CardContent>
               </Card>
             );
@@ -572,9 +583,10 @@ export default function Leaves() {
                       <ul className="list-disc list-inside space-y-1 text-xs">
                         <li>Sick Leave: 0.5 per month</li>
                         <li>Planned Leave: 2 per month</li>
-                        <li>Public Holidays: Only holidays after DOJ</li>
+                        <li>Public Holidays: Calculated from DOJ (only holidays on/after joining date)</li>
                         <li>First half joining (1-15): Full month entitlement</li>
                         <li>Second half joining (16-end): Half planned leave for joining month</li>
+                        <li>Public Holidays auto-update when holiday calendar changes</li>
                       </ul>
                     </div>
                     <div>

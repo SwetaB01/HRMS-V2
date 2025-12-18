@@ -386,16 +386,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
               console.log(`Assigned ${plannedLeaveDays} Planned Leave days for year ${leaveYear}`);
             }
 
-            // Assign Public Holiday (10 per year, fixed)
+            // Assign Public Holiday dynamically based on DOJ
             if (publicHoliday) {
+              const publicHolidayDays = await calculatePublicHolidaysForEmployee(
+                employee.id,
+                employee.joiningDate,
+                leaveYear
+              );
+              
               await storage.createLeaveLedger({
                 userId: employee.id,
                 leaveTypeId: publicHoliday.id,
-                totalLeaves: "10",
+                totalLeaves: publicHolidayDays.toString(),
                 usedLeaves: "0",
                 year: leaveYear,
               });
-              console.log(`Assigned 10 Public Holiday days for year ${leaveYear}`);
+              console.log(`Assigned ${publicHolidayDays} Public Holiday days for year ${leaveYear} based on DOJ`);
             }
           } catch (leaveAssignmentError) {
             console.error('Failed to auto-assign leaves:', leaveAssignmentError);
@@ -2318,6 +2324,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Helper function to calculate public holidays for an employee based on DOJ
+  async function calculatePublicHolidaysForEmployee(employeeId: string, joiningDate: string, year: number) {
+    const allHolidays = await storage.getAllHolidays();
+    const yearHolidays = allHolidays.filter(h => {
+      const holidayYear = new Date(h.fromDate).getFullYear();
+      return holidayYear === year;
+    });
+
+    const employeeJoinDate = new Date(joiningDate);
+    let publicHolidayDays = 0;
+
+    // Count only holidays on or after the joining date
+    for (const holiday of yearHolidays) {
+      const holidayFromDate = new Date(holiday.fromDate);
+      if (holidayFromDate >= employeeJoinDate) {
+        publicHolidayDays += holiday.totalHolidays || 1;
+      }
+    }
+
+    return publicHolidayDays;
+  }
+
+  // Recalculate public holidays for all employees (called after holiday changes)
+  async function recalculatePublicHolidaysForAllEmployees(year: number) {
+    const allLeaveTypes = await storage.getAllLeaveTypes();
+    const publicHoliday = allLeaveTypes.find(lt => lt.name === 'Public Holiday');
+    
+    if (!publicHoliday) return;
+
+    const employees = await storage.getAllUserProfiles();
+    const activeEmployees = employees.filter(emp => emp.status === 'Active' && emp.joiningDate);
+
+    for (const employee of activeEmployees) {
+      const joiningYear = new Date(employee.joiningDate!).getFullYear();
+      
+      // Only recalculate if employee was already working in this year
+      if (joiningYear <= year) {
+        const publicHolidayDays = await calculatePublicHolidaysForEmployee(
+          employee.id,
+          employee.joiningDate!,
+          year
+        );
+
+        const existingLedger = await storage.getLeaveLedgerByUserAndType(
+          employee.id,
+          publicHoliday.id,
+          year
+        );
+
+        if (existingLedger) {
+          await storage.updateLeaveLedger(existingLedger.id, {
+            totalLeaves: publicHolidayDays.toString(),
+          });
+        } else {
+          await storage.createLeaveLedger({
+            userId: employee.id,
+            leaveTypeId: publicHoliday.id,
+            totalLeaves: publicHolidayDays.toString(),
+            usedLeaves: "0",
+            year: year,
+          });
+        }
+      }
+    }
+  }
+
   // Assign leave quota to all employees - HR and Admin only
   app.post("/api/leave-quota/assign-all", requireHROrAdmin, async (req, res) => {
     try {
@@ -2342,16 +2414,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           message: "Required leave types (Sick Leave, Planned Leave, Public Holiday) not found"
         });
       }
-
-      // Get all holidays for the year
-      const allHolidays = await storage.getAllHolidays();
-      const yearHolidays = allHolidays.filter(h => {
-        const holidayYear = new Date(h.fromDate).getFullYear();
-        return holidayYear === assignmentYear;
-      });
-
-      // Count total public holidays for the year
-      const totalPublicHolidays = yearHolidays.reduce((sum, h) => sum + (h.totalHolidays || 1), 0);
 
       // Get all active employees
       const employees = await storage.getAllUserProfiles();
@@ -2400,19 +2462,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
             plannedLeaveDays = 1 + (2 * (monthsRemaining - 1));
           }
 
-          // Count public holidays occurring on or after joining date
-          for (const holiday of yearHolidays) {
-            const holidayFromDate = new Date(holiday.fromDate);
-            if (holidayFromDate >= joiningDate) {
-              publicHolidayDays += holiday.totalHolidays || 1;
-            }
-          }
+          // Calculate public holidays from DOJ
+          publicHolidayDays = await calculatePublicHolidaysForEmployee(
+            employee.id,
+            employee.joiningDate,
+            assignmentYear
+          );
         } 
         // If employee joined before the assignment year, give full year entitlement
         else if (joiningYear < assignmentYear) {
           sickLeaveDays = 0.5 * 12; // 6 days per year
           plannedLeaveDays = 2 * 12; // 24 days per year
-          publicHolidayDays = totalPublicHolidays; // All public holidays
+          
+          // Calculate public holidays from start of year
+          publicHolidayDays = await calculatePublicHolidaysForEmployee(
+            employee.id,
+            `${assignmentYear}-01-01`,
+            assignmentYear
+          );
+          
           isFirstHalf = true;
           monthsRemaining = 12;
         }
@@ -2468,7 +2536,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           });
         }
 
-        // Assign Public Holidays
+        // Assign Public Holidays (based on DOJ calculation)
         const existingPublicHolidayLedger = await storage.getLeaveLedgerByUserAndType(
           employee.id,
           publicHoliday.id,
@@ -2816,6 +2884,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validated = insertHolidaySchema.parse(req.body);
       const holiday = await storage.createHoliday(validated);
+      
+      // Recalculate public holidays for all employees for this year
+      const holidayYear = new Date(holiday.fromDate).getFullYear();
+      await recalculatePublicHolidaysForAllEmployees(holidayYear);
+      
       res.status(201).json(holiday);
     } catch (error) {
       res.status(400).json({ message: "Failed to create holiday" });
@@ -2829,6 +2902,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!holiday) {
         return res.status(404).json({ message: "Holiday not found" });
       }
+      
+      // Recalculate public holidays for all employees for this year
+      const holidayYear = new Date(holiday.fromDate).getFullYear();
+      await recalculatePublicHolidaysForAllEmployees(holidayYear);
+      
       res.json(holiday);
     } catch (error) {
       res.status(400).json({ message: "Failed to update holiday" });
@@ -2838,10 +2916,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/holidays/:id", requireHROrAdmin, async (req, res) => {
     try {
       const { id } = req.params;
+      
+      // Get the holiday before deleting to know which year to recalculate
+      const holiday = await storage.getHoliday(id);
+      if (!holiday) {
+        return res.status(404).json({ message: "Holiday not found" });
+      }
+      
+      const holidayYear = new Date(holiday.fromDate).getFullYear();
+      
       const deleted = await storage.deleteHoliday(id);
       if (!deleted) {
         return res.status(404).json({ message: "Holiday not found" });
       }
+      
+      // Recalculate public holidays for all employees for this year
+      await recalculatePublicHolidaysForAllEmployees(holidayYear);
+      
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ message: "Failed to delete holiday" });
