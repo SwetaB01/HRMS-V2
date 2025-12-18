@@ -355,34 +355,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const plannedLeave = allLeaveTypes.find(lt => lt.name === 'Planned Leave');
           const publicHoliday = allLeaveTypes.find(lt => lt.name === 'Public Holiday');
 
-          // Calculate remaining months in the year (including current month)
-          const remainingMonths = 12 - month; // January = 0, so 12 - 0 = 12 months
+          // Assign leaves for the next year (2026)
+          const leaveYear = 2026;
+          const fullYearMonths = 12;
 
           try {
-            // Assign Sick Leave (0.5 per month, prorated)
+            // Assign Sick Leave (0.5 per month for full year)
             if (sickLeave) {
-              const sickLeaveDays = (0.5 * remainingMonths).toFixed(1);
+              const sickLeaveDays = (0.5 * fullYearMonths).toFixed(1);
               await storage.createLeaveLedger({
                 userId: employee.id,
                 leaveTypeId: sickLeave.id,
                 totalLeaves: sickLeaveDays,
                 usedLeaves: "0",
-                year: 2025,
+                year: leaveYear,
               });
-              console.log(`Assigned ${sickLeaveDays} Sick Leave days`);
+              console.log(`Assigned ${sickLeaveDays} Sick Leave days for year ${leaveYear}`);
             }
 
-            // Assign Planned Leave (2 per month, prorated)
+            // Assign Planned Leave (2 per month for full year)
             if (plannedLeave) {
-              const plannedLeaveDays = (2 * remainingMonths).toString();
+              const plannedLeaveDays = (2 * fullYearMonths).toString();
               await storage.createLeaveLedger({
                 userId: employee.id,
                 leaveTypeId: plannedLeave.id,
                 totalLeaves: plannedLeaveDays,
                 usedLeaves: "0",
-                year: 2025,
+                year: leaveYear,
               });
-              console.log(`Assigned ${plannedLeaveDays} Planned Leave days`);
+              console.log(`Assigned ${plannedLeaveDays} Planned Leave days for year ${leaveYear}`);
             }
 
             // Assign Public Holiday (10 per year, fixed)
@@ -392,9 +393,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 leaveTypeId: publicHoliday.id,
                 totalLeaves: "10",
                 usedLeaves: "0",
-                year: 2025,
+                year: leaveYear,
               });
-              console.log(`Assigned 10 Public Holiday days`);
+              console.log(`Assigned 10 Public Holiday days for year ${leaveYear}`);
             }
           } catch (leaveAssignmentError) {
             console.error('Failed to auto-assign leaves:', leaveAssignmentError);
@@ -2260,13 +2261,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         // Check if joining between Jan 1-15, 2025
         if (year === 2025 && month === 0 && day >= 1 && day <= 15) {
-          const remainingMonths = 12 - month;
+          // Assign leaves for the next year (2026)
+          const leaveYear = 2026;
+          const fullYearMonths = 12;
 
           try {
-            // Assign Sick Leave (0.5 per month, prorated)
+            // Assign Sick Leave (0.5 per month for full year)
             if (sickLeave) {
-              const sickLeaveDays = (0.5 * remainingMonths).toFixed(1);
-              const existing = await storage.getLeaveLedgerByUserAndType(employee.id, sickLeave.id, 2025);
+              const sickLeaveDays = (0.5 * fullYearMonths).toFixed(1);
+              const existing = await storage.getLeaveLedgerByUserAndType(employee.id, sickLeave.id, leaveYear);
               
               if (!existing) {
                 await storage.createLeaveLedger({
@@ -2274,15 +2277,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
                   leaveTypeId: sickLeave.id,
                   totalLeaves: sickLeaveDays,
                   usedLeaves: "0",
-                  year: 2025,
+                  year: leaveYear,
                 });
               }
             }
 
-            // Assign Planned Leave (2 per month, prorated)
+            // Assign Planned Leave (2 per month for full year)
             if (plannedLeave) {
-              const plannedLeaveDays = (2 * remainingMonths).toString();
-              const existing = await storage.getLeaveLedgerByUserAndType(employee.id, plannedLeave.id, 2025);
+              const plannedLeaveDays = (2 * fullYearMonths).toString();
+              const existing = await storage.getLeaveLedgerByUserAndType(employee.id, plannedLeave.id, leaveYear);
               
               if (!existing) {
                 await storage.createLeaveLedger({
@@ -2290,14 +2293,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
                   leaveTypeId: plannedLeave.id,
                   totalLeaves: plannedLeaveDays,
                   usedLeaves: "0",
-                  year: 2025,
+                  year: leaveYear,
                 });
               }
             }
 
             // Assign Public Holiday (10 per year, fixed)
             if (publicHoliday) {
-              const existing = await storage.getLeaveLedgerByUserAndType(employee.id, publicHoliday.id, 2025);
+              const existing = await storage.getLeaveLedgerByUserAndType(employee.id, publicHoliday.id, leaveYear);
               
               if (!existing) {
                 await storage.createLeaveLedger({
@@ -2305,7 +2308,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                   leaveTypeId: publicHoliday.id,
                   totalLeaves: "10",
                   usedLeaves: "0",
-                  year: 2025,
+                  year: leaveYear,
                 });
               }
             }
@@ -2313,7 +2316,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             processed.push({
               employeeId: employee.id,
               employeeName: `${employee.firstName} ${employee.lastName}`,
-              joiningDate: employee.joiningDate
+              joiningDate: employee.joiningDate,
+              leaveYear: leaveYear
             });
           } catch (error) {
             console.error(`Failed to assign leaves to ${employee.id}:`, error);
