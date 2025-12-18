@@ -1,7 +1,8 @@
+
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
-import { Plus, Calendar, CheckCircle, XCircle, Users, Check, X, ArrowRightLeft } from "lucide-react";
+import { Plus, Calendar, CheckCircle, XCircle, Users, Check, X, ArrowRightLeft, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -42,14 +43,16 @@ export default function Leaves() {
   const [isRejectDialogOpen, setIsRejectDialogOpen] = useState(false);
   const [comments, setComments] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isAssignQuotaDialogOpen, setIsAssignQuotaDialogOpen] = useState(false);
-  const [quotaLeaveTypeId, setQuotaLeaveTypeId] = useState("");
-  const [quotaAmount, setQuotaAmount] = useState("10");
-  const [quotaYear, setQuotaYear] = useState(new Date().getFullYear().toString());
-  const [isCarryForwardDialogOpen, setIsCarryForwardDialogOpen] = useState(false);
+  
+  // Carry Forward State
   const [carryFromYear, setCarryFromYear] = useState(new Date().getFullYear().toString());
   const [carryToYear, setCarryToYear] = useState((new Date().getFullYear() + 1).toString());
   const [isProcessingCarryForward, setIsProcessingCarryForward] = useState(false);
+  
+  // Assign Quota State
+  const [quotaLeaveTypeId, setQuotaLeaveTypeId] = useState("");
+  const [quotaAmount, setQuotaAmount] = useState("10");
+  const [quotaYear, setQuotaYear] = useState(new Date().getFullYear().toString());
 
   const { data: leaves, isLoading, refetch } = useQuery<Leave[]>({
     queryKey: ["/api/leaves"],
@@ -70,8 +73,8 @@ export default function Leaves() {
   const { data: employees, isLoading: isLoadingEmployees } = useQuery<any[]>({
     queryKey: ["/api/employees"],
     retry: false,
-    enabled: currentUser?.accessLevel !== 'Employee', // Only fetch if not a regular employee
-    staleTime: 5 * 60 * 1000, // Cache for 5 minutes
+    enabled: currentUser?.accessLevel !== 'Employee',
+    staleTime: 5 * 60 * 1000,
   });
 
   const { data: pendingLeaveRequests, isLoading: isLoadingRequests } = useQuery<Leave[]>({
@@ -159,8 +162,9 @@ export default function Leaves() {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/leave-balance"] });
-      setIsAssignQuotaDialogOpen(false);
       alert(`Successfully assigned leave quota to ${data.count} employees`);
+      setQuotaLeaveTypeId("");
+      setQuotaAmount("10");
     },
     onError: (error: any) => {
       alert(error.message || "Failed to assign leave quota");
@@ -187,12 +191,50 @@ export default function Leaves() {
 
       const result = await response.json();
       queryClient.invalidateQueries({ queryKey: ["/api/leave-balance"] });
-      setIsCarryForwardDialogOpen(false);
       alert(`${result.message}\n\nCarried Forward: ${result.results.reduce((sum: number, r: any) => sum + r.carriedForward, 0)} leaves\nLapsed: ${result.results.reduce((sum: number, r: any) => sum + r.lapsed, 0)} leaves`);
     } catch (error: any) {
       alert(error.message || "Failed to process carry forward");
     } finally {
       setIsProcessingCarryForward(false);
+    }
+  };
+
+  const handleAssignToExistingEmployees = async () => {
+    if (confirm('Assign leaves to all existing employees who joined between Jan 1-15, 2025?')) {
+      try {
+        const response = await fetch('/api/leave-quota/assign-existing-employees', {
+          method: 'POST',
+          credentials: 'include',
+        });
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.message || 'Failed to assign leaves');
+        }
+        const result = await response.json();
+        queryClient.invalidateQueries({ queryKey: ["/api/leave-balance"] });
+        alert(result.message);
+      } catch (error: any) {
+        alert(error.message || 'Failed to assign leaves');
+      }
+    }
+  };
+
+  const handleDeleteAllQuotas = async () => {
+    if (confirm('Are you sure you want to delete all leave quotas from all employees? This action cannot be undone.')) {
+      try {
+        const response = await fetch('/api/leave-quota/delete-all', {
+          method: 'DELETE',
+          credentials: 'include',
+        });
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.message || 'Failed to delete leave quotas');
+        }
+        queryClient.invalidateQueries({ queryKey: ["/api/leave-balance"] });
+        alert('All leave quotas deleted successfully');
+      } catch (error: any) {
+        alert(error.message || 'Failed to delete leave quotas');
+      }
     }
   };
 
@@ -208,7 +250,6 @@ export default function Leaves() {
     }
   };
 
-
   const getLeaveTypeName = (leaveTypeId: string | null) => {
     if (!leaveTypeId || !leaveTypes) return leaveTypeId;
     const leaveType = leaveTypes.find(lt => lt.id === leaveTypeId);
@@ -216,12 +257,10 @@ export default function Leaves() {
   };
 
   const getEmployeeName = (userId: string) => {
-    // Check if it's the current user first
     if (currentUser && currentUser.id === userId) {
       return `${currentUser.firstName} ${currentUser.lastName}`;
     }
 
-    // If we don't have access to employees list (regular employee), just show "You" or "Employee"
     if (!employees || employees.length === 0) {
       return currentUser && currentUser.id === userId ? "You" : "Employee";
     }
@@ -255,225 +294,34 @@ export default function Leaves() {
             Apply for leaves and track your balance
           </p>
         </div>
-        <div className="flex gap-2">
-          {(currentUser?.accessLevel === 'Admin' || currentUser?.accessLevel === 'HR') && (
-            <>
-              <Dialog open={isCarryForwardDialogOpen} onOpenChange={setIsCarryForwardDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button variant="outline">
-                    <ArrowRightLeft className="h-4 w-4 mr-2" />
-                    Process Carry Forward
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Process Leave Carry Forward</DialogTitle>
-                    <DialogDescription>
-                      Carry forward unused Planned Leaves (max 15 per employee)
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div className="space-y-4">
-                    <div>
-                      <label className="text-sm font-medium">From Year</label>
-                      <input
-                        type="number"
-                        className="w-full mt-1 p-2 border rounded-md"
-                        value={carryFromYear}
-                        onChange={(e) => {
-                          setCarryFromYear(e.target.value);
-                          setCarryToYear((parseInt(e.target.value) + 1).toString());
-                        }}
-                        min="2020"
-                        max="2030"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-sm font-medium">To Year</label>
-                      <input
-                        type="number"
-                        className="w-full mt-1 p-2 border rounded-md"
-                        value={carryToYear}
-                        disabled
-                      />
-                    </div>
-                    <div className="bg-blue-50 p-3 rounded-md text-sm">
-                      <p className="font-medium mb-1">Carry Forward Rules:</p>
-                      <ul className="list-disc list-inside space-y-1 text-xs">
-                        <li>Only Planned Leaves are carried forward</li>
-                        <li>Maximum 15 leaves per employee</li>
-                        <li>Excess leaves will be lapsed</li>
-                      </ul>
-                    </div>
-                    <div className="flex justify-end gap-4">
-                      <Button
-                        variant="outline"
-                        onClick={() => setIsCarryForwardDialogOpen(false)}
-                        disabled={isProcessingCarryForward}
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        onClick={handleCarryForward}
-                        disabled={isProcessingCarryForward}
-                      >
-                        {isProcessingCarryForward ? "Processing..." : "Process Carry Forward"}
-                      </Button>
-                    </div>
-                  </div>
-                </DialogContent>
-              </Dialog>
-              <Button
-                variant="outline"
-                onClick={async () => {
-                  if (confirm('Assign leaves to all existing employees who joined between Jan 1-15, 2025?')) {
-                    try {
-                      const response = await fetch('/api/leave-quota/assign-existing-employees', {
-                        method: 'POST',
-                        credentials: 'include',
-                      });
-                      if (!response.ok) {
-                        const error = await response.json();
-                        throw new Error(error.message || 'Failed to assign leaves');
-                      }
-                      const result = await response.json();
-                      queryClient.invalidateQueries({ queryKey: ["/api/leave-balance"] });
-                      alert(result.message);
-                    } catch (error: any) {
-                      alert(error.message || 'Failed to assign leaves');
-                    }
-                  }
-                }}
-              >
-                Assign to Existing Employees
-              </Button>
-              <Button
-                variant="outline"
-                onClick={async () => {
-                  if (confirm('Are you sure you want to delete all leave quotas from all employees? This action cannot be undone.')) {
-                    try {
-                      const response = await fetch('/api/leave-quota/delete-all', {
-                        method: 'DELETE',
-                        credentials: 'include',
-                      });
-                      if (!response.ok) {
-                        const error = await response.json();
-                        throw new Error(error.message || 'Failed to delete leave quotas');
-                      }
-                      queryClient.invalidateQueries({ queryKey: ["/api/leave-balance"] });
-                      alert('All leave quotas deleted successfully');
-                    } catch (error: any) {
-                      alert(error.message || 'Failed to delete leave quotas');
-                    }
-                  }
-                }}
-              >
-                Delete All Quotas
-              </Button>
-              <Dialog open={isAssignQuotaDialogOpen} onOpenChange={setIsAssignQuotaDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button variant="outline">
-                    <Users className="h-4 w-4 mr-2" />
-                    Assign Quota to All
-                  </Button>
-                </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Assign Leave Quota to All Employees</DialogTitle>
-                  <DialogDescription>
-                    Set leave quota for all active employees
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4">
-                  <div>
-                    <label className="text-sm font-medium">Leave Type</label>
-                    <select
-                      className="w-full mt-1 p-2 border rounded-md"
-                      value={quotaLeaveTypeId}
-                      onChange={(e) => setQuotaLeaveTypeId(e.target.value)}
-                    >
-                      <option value="">Select leave type</option>
-                      {leaveTypes?.map((type) => (
-                        <option key={type.id} value={type.id}>
-                          {type.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium">Total Leaves</label>
-                    <input
-                      type="number"
-                      className="w-full mt-1 p-2 border rounded-md"
-                      value={quotaAmount}
-                      onChange={(e) => setQuotaAmount(e.target.value)}
-                      min="0"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium">Year</label>
-                    <input
-                      type="number"
-                      className="w-full mt-1 p-2 border rounded-md"
-                      value={quotaYear}
-                      onChange={(e) => setQuotaYear(e.target.value)}
-                      min="2020"
-                      max="2030"
-                    />
-                  </div>
-                  <div className="flex justify-end gap-4">
-                    <Button
-                      variant="outline"
-                      onClick={() => setIsAssignQuotaDialogOpen(false)}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      onClick={() => assignQuotaMutation.mutate()}
-                      disabled={!quotaLeaveTypeId || assignQuotaMutation.isPending}
-                    >
-                      {assignQuotaMutation.isPending ? "Assigning..." : "Assign Quota"}
-                    </Button>
-                  </div>
-                </div>
-              </DialogContent>
-            </Dialog>
-            </>
-          )}
-          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-            <DialogTrigger asChild>
-              <Button data-testid="button-apply-leave">
-                <Plus className="h-4 w-4 mr-2" />
-                Apply Leave
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Apply for Leave</DialogTitle>
-                <DialogDescription>
-                  Submit a new leave application
-                </DialogDescription>
-              </DialogHeader>
-              <LeaveForm
-                onSuccess={() => {
-                  setIsAddDialogOpen(false);
-                  refetch(); // Refetch leaves after a successful submission
-                }}
-              />
-            </DialogContent>
-          </Dialog>
-        </div>
+        <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+          <DialogTrigger asChild>
+            <Button data-testid="button-apply-leave">
+              <Plus className="h-4 w-4 mr-2" />
+              Apply Leave
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Apply for Leave</DialogTitle>
+              <DialogDescription>
+                Submit a new leave application
+              </DialogDescription>
+            </DialogHeader>
+            <LeaveForm
+              onSuccess={() => {
+                setIsAddDialogOpen(false);
+                refetch();
+              }}
+            />
+          </DialogContent>
+        </Dialog>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         {leaveBalance && leaveBalance.length > 0 ? (
           leaveBalance.map((balance) => {
             const available = Number(balance.totalLeaves) - Number(balance.usedLeaves || 0);
-            console.log('Leave balance calculation:', {
-              leaveType: getLeaveTypeName(balance.leaveTypeId),
-              total: balance.totalLeaves,
-              used: balance.usedLeaves,
-              available
-            });
             return (
               <Card key={balance.id}>
                 <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0 pb-2">
@@ -514,6 +362,12 @@ export default function Leaves() {
             <TabsTrigger value="requests">
               Leave Requests ({pendingLeaveRequests?.length || 0})
             </TabsTrigger>
+            {(currentUser?.accessLevel === 'Admin' || currentUser?.accessLevel === 'HR') && (
+              <TabsTrigger value="configuration">
+                <Settings className="h-4 w-4 mr-2" />
+                Leave Configuration
+              </TabsTrigger>
+            )}
           </TabsList>
 
           <TabsContent value="history">
@@ -666,6 +520,144 @@ export default function Leaves() {
               </CardContent>
             </Card>
           </TabsContent>
+
+          {(currentUser?.accessLevel === 'Admin' || currentUser?.accessLevel === 'HR') && (
+            <TabsContent value="configuration">
+              <div className="grid gap-6">
+                {/* Process Carry Forward */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <ArrowRightLeft className="h-5 w-5" />
+                      Process Leave Carry Forward
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="bg-blue-50 p-3 rounded-md text-sm">
+                      <p className="font-medium mb-1">Carry Forward Rules:</p>
+                      <ul className="list-disc list-inside space-y-1 text-xs">
+                        <li>Only Planned Leaves are carried forward</li>
+                        <li>Maximum 15 leaves per employee</li>
+                        <li>Excess leaves will be lapsed</li>
+                      </ul>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="text-sm font-medium">From Year</label>
+                        <input
+                          type="number"
+                          className="w-full mt-1 p-2 border rounded-md"
+                          value={carryFromYear}
+                          onChange={(e) => {
+                            setCarryFromYear(e.target.value);
+                            setCarryToYear((parseInt(e.target.value) + 1).toString());
+                          }}
+                          min="2020"
+                          max="2030"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-sm font-medium">To Year</label>
+                        <input
+                          type="number"
+                          className="w-full mt-1 p-2 border rounded-md"
+                          value={carryToYear}
+                          disabled
+                        />
+                      </div>
+                    </div>
+                    <Button
+                      onClick={handleCarryForward}
+                      disabled={isProcessingCarryForward}
+                      className="w-full"
+                    >
+                      {isProcessingCarryForward ? "Processing..." : "Process Carry Forward"}
+                    </Button>
+                  </CardContent>
+                </Card>
+
+                {/* Assign Quota to All */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Users className="h-5 w-5" />
+                      Assign Quota to All Employees
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <label className="text-sm font-medium">Leave Type</label>
+                      <select
+                        className="w-full mt-1 p-2 border rounded-md"
+                        value={quotaLeaveTypeId}
+                        onChange={(e) => setQuotaLeaveTypeId(e.target.value)}
+                      >
+                        <option value="">Select leave type</option>
+                        {leaveTypes?.map((type) => (
+                          <option key={type.id} value={type.id}>
+                            {type.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="text-sm font-medium">Total Leaves</label>
+                        <input
+                          type="number"
+                          className="w-full mt-1 p-2 border rounded-md"
+                          value={quotaAmount}
+                          onChange={(e) => setQuotaAmount(e.target.value)}
+                          min="0"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-sm font-medium">Year</label>
+                        <input
+                          type="number"
+                          className="w-full mt-1 p-2 border rounded-md"
+                          value={quotaYear}
+                          onChange={(e) => setQuotaYear(e.target.value)}
+                          min="2020"
+                          max="2030"
+                        />
+                      </div>
+                    </div>
+                    <Button
+                      onClick={() => assignQuotaMutation.mutate()}
+                      disabled={!quotaLeaveTypeId || assignQuotaMutation.isPending}
+                      className="w-full"
+                    >
+                      {assignQuotaMutation.isPending ? "Assigning..." : "Assign Quota"}
+                    </Button>
+                  </CardContent>
+                </Card>
+
+                {/* Quick Actions */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Quick Actions</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <Button
+                      variant="outline"
+                      onClick={handleAssignToExistingEmployees}
+                      className="w-full justify-start"
+                    >
+                      Assign to Existing Employees (Jan 1-15, 2025)
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={handleDeleteAllQuotas}
+                      className="w-full justify-start text-destructive hover:text-destructive"
+                    >
+                      Delete All Leave Quotas
+                    </Button>
+                  </CardContent>
+                </Card>
+              </div>
+            </TabsContent>
+          )}
         </Tabs>
       ) : (
         <Card>
