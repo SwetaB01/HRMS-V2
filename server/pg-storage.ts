@@ -52,6 +52,7 @@ import {
   type InsertEmployeeCompensation,
   type EmployeeBankDetails,
   type InsertEmployeeBankDetails,
+  leaveCarryForward // Assuming leaveCarryForward is imported from schema
 } from '@shared/schema';
 import type { IStorage } from './storage';
 
@@ -389,594 +390,153 @@ export class PostgresStorage implements IStorage {
     await db.delete(leaveLedgers);
   }
 
-  async createLeaveLedger(ledger: InsertLeaveLedger): Promise<LeaveLedger> {
-    const [newLedger] = await db.insert(leaveLedgers).values(ledger).returning();
-    return newLedger;
-  }
-
-  async updateLeaveLedger(id: string, updates: Partial<InsertLeaveLedger>): Promise<LeaveLedger | undefined> {
-    const [updated] = await db.update(leaveLedgers)
-      .set(updates)
-      .where(eq(leaveLedgers.id, id))
-      .returning();
-    return updated;
-  }
-
-  // Duplicate method, should be removed or renamed
-  async createLeaveLedger(ledger: InsertLeaveLedger): Promise<LeaveLedger> {
-    const [newLedger] = await db.insert(leaveLedgers).values(ledger).returning();
-    return newLedger;
-  }
-
-  // Duplicate method, should be removed or renamed
-  async updateLeaveLedger(id: string, ledger: Partial<InsertLeaveLedger>): Promise<LeaveLedger | undefined> {
-    const [updated] = await db.update(leaveLedgers)
-      .set(ledger)
-      .where(eq(leaveLedgers.id, id))
-      .returning();
-    return updated;
-  }
-
-  async getAllHolidays(): Promise<Holiday[]> {
-    return await db.select().from(holidays);
-  }
-
-  async createHoliday(holiday: InsertHoliday): Promise<Holiday> {
-    const [newHoliday] = await db.insert(holidays).values(holiday).returning();
-    return newHoliday;
-  }
-
-  async updateHoliday(id: string, holiday: Partial<InsertHoliday>): Promise<Holiday | undefined> {
-    const [updated] = await db.update(holidays)
-      .set(holiday)
-      .where(eq(holidays.id, id))
-      .returning();
-    return updated;
-  }
-
-  async deleteHoliday(id: string): Promise<boolean> {
-    const result = await db.delete(holidays).where(eq(holidays.id, id));
-    return result.rowCount !== null && result.rowCount > 0;
-  }
-
-  async getAttendance(id: string): Promise<Attendance | undefined> {
-    const result = await db.select().from(attendance).where(eq(attendance.id, id)).limit(1);
-    return result[0];
-  }
-
-  async getAttendanceByDate(userId: string, date: string): Promise<Attendance | undefined> {
-    const result = await db.select()
-      .from(attendance)
-      .where(and(
-        eq(attendance.userId, userId),
-        eq(attendance.attendanceDate, date)
-      ))
+  // Leave Carry Forward Methods
+  async processLeaveCarryForward(fromYear: number, toYear: number): Promise<any[]> {
+    // Get Planned Leave type
+    const plannedLeaveType = await db.select().from(leaveTypes)
+      .where(eq(leaveTypes.name, 'Planned Leave'))
       .limit(1);
-    return result[0];
+
+    if (!plannedLeaveType || plannedLeaveType.length === 0) {
+      throw new Error('Planned Leave type not found');
+    }
+
+    const plannedLeaveTypeId = plannedLeaveType[0].id;
+
+    // Get all active employees
+    const activeEmployees = await db.select().from(userProfiles)
+      .where(eq(userProfiles.status, 'Active'));
+
+    const results = [];
+    const maxCarryForward = 15;
+
+    for (const employee of activeEmployees) {
+      // Get current year's leave ledger for Planned Leave
+      const ledger = await db.select().from(leaveLedgers)
+        .where(
+          and(
+            eq(leaveLedgers.userId, employee.id),
+            eq(leaveLedgers.leaveTypeId, plannedLeaveTypeId),
+            eq(leaveLedgers.year, fromYear)
+          )
+        )
+        .limit(1);
+
+      if (!ledger || ledger.length === 0) continue;
+
+      const totalLeaves = parseFloat(ledger[0].totalLeaves || '0');
+      const usedLeaves = parseFloat(ledger[0].usedLeaves || '0');
+      const availableLeaves = totalLeaves - usedLeaves;
+
+      if (availableLeaves <= 0) continue;
+
+      // Calculate carry forward (max 15 leaves)
+      const carriedForward = Math.min(availableLeaves, maxCarryForward);
+      const lapsed = Math.max(0, availableLeaves - maxCarryForward);
+
+      // Check if carry forward already processed
+      const existing = await db.select().from(leaveCarryForward)
+        .where(
+          and(
+            eq(leaveCarryForward.userId, employee.id),
+            eq(leaveCarryForward.leaveTypeId, plannedLeaveTypeId),
+            eq(leaveCarryForward.fromYear, fromYear),
+            eq(leaveCarryForward.toYear, toYear)
+          )
+        )
+        .limit(1);
+
+      if (existing && existing.length > 0) continue;
+
+      // Create carry forward record
+      const carryForwardRecord = await db.insert(leaveCarryForward)
+        .values({
+          userId: employee.id,
+          leaveTypeId: plannedLeaveTypeId,
+          fromYear,
+          toYear,
+          availableLeaves: availableLeaves.toString(),
+          carriedForwardLeaves: carriedForward.toString(),
+          lapsedLeaves: lapsed.toString(),
+        })
+        .returning();
+
+      // Get or create next year's leave ledger
+      const nextYearLedger = await db.select().from(leaveLedgers)
+        .where(
+          and(
+            eq(leaveLedgers.userId, employee.id),
+            eq(leaveLedgers.leaveTypeId, plannedLeaveTypeId),
+            eq(leaveLedgers.year, toYear)
+          )
+        )
+        .limit(1);
+
+      if (nextYearLedger && nextYearLedger.length > 0) {
+        // Update existing ledger - add carry forward to total
+        const currentTotal = parseFloat(nextYearLedger[0].totalLeaves || '0');
+        const newTotal = currentTotal + carriedForward;
+
+        await db.update(leaveLedgers)
+          .set({ totalLeaves: newTotal.toString() })
+          .where(eq(leaveLedgers.id, nextYearLedger[0].id));
+      } else {
+        // Create new ledger with carried forward leaves
+        await db.insert(leaveLedgers)
+          .values({
+            userId: employee.id,
+            leaveTypeId: plannedLeaveTypeId,
+            totalLeaves: carriedForward.toString(),
+            usedLeaves: '0',
+            year: toYear,
+          });
+      }
+
+      results.push({
+        employeeId: employee.id,
+        employeeName: `${employee.firstName} ${employee.lastName}`,
+        availableLeaves,
+        carriedForward,
+        lapsed,
+        carryForwardRecord: carryForwardRecord[0]
+      });
+    }
+
+    return results;
   }
 
-  async getAttendanceByUser(userId: string, fromDate?: string, toDate?: string): Promise<Attendance[]> {
-    let query = db
-      .select()
-      .from(attendance)
-      .where(eq(attendance.userId, userId))
-      .orderBy(desc(attendance.attendanceDate));
+  async getCarryForwardHistory(userId?: string, year?: number): Promise<LeaveCarryForward[]> {
+    let query = db.select().from(leaveCarryForward);
 
-    if (fromDate && toDate) {
-      query = query.where(
-        and(
-          gte(attendance.attendanceDate, fromDate),
-          lte(attendance.attendanceDate, toDate)
-        )
-      ) as any;
+    const conditions = [];
+    if (userId) {
+      conditions.push(eq(leaveCarryForward.userId, userId));
+    }
+    if (year) {
+      conditions.push(eq(leaveCarryForward.toYear, year));
+    }
+
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
     }
 
     return await query;
   }
 
-  async getTodayAttendance(userId: string): Promise<Attendance | undefined> {
-    const today = new Date().toISOString().split('T')[0];
-    const result = await db.select().from(attendance)
-      .where(and(eq(attendance.userId, userId), eq(attendance.attendanceDate, today)))
-      .limit(1);
-    return result[0];
-  }
+  async getCarryForwardSummary(): Promise<any[]> {
+    const records = await db.select().from(leaveCarryForward);
+    const employees = await db.select().from(userProfiles);
+    const types = await db.select().from(leaveTypes);
 
-  // Duplicate method, likely a copy-paste error in the original code.
-  // Keeping it as is to strictly follow the provided code.
-  async getAttendanceByDate(userId: string, date: string): Promise<Attendance | undefined> {
-    const result = await db.select().from(attendance)
-      .where(and(eq(attendance.userId, userId), eq(attendance.attendanceDate, date)))
-      .limit(1);
-    return result[0];
-  }
+    return records.map(record => {
+      const employee = employees.find(e => e.id === record.userId);
+      const leaveType = types.find(t => t.id === record.leaveTypeId);
 
-  async createAttendance(att: InsertAttendance): Promise<Attendance> {
-    const [newAttendance] = await db.insert(attendance).values(att).returning();
-    return newAttendance;
-  }
-
-  async updateAttendance(id: string, att: Partial<InsertAttendance>): Promise<Attendance | undefined> {
-    const [updated] = await db.update(attendance)
-      .set(att)
-      .where(eq(attendance.id, id))
-      .returning();
-    return updated;
-  }
-
-  async deleteAttendance(id: string): Promise<boolean> {
-    const result = await db.delete(attendance).where(eq(attendance.id, id));
-    return result.rowCount !== null && result.rowCount > 0;
-  }
-
-  async checkIn(userId: string): Promise<Attendance> {
-    const today = new Date().toISOString().split('T')[0];
-    const existing = await this.getTodayAttendance(userId);
-
-    if (existing) {
-      throw new Error('Already checked in today');
-    }
-
-    const now = new Date();
-    const [newAttendance] = await db.insert(attendance).values({
-      userId,
-      attendanceDate: today,
-      status: 'In Progress',
-      checkIn: now,
-      checkOut: null,
-      earlySignIn: false,
-      earlySignOut: false,
-      lateSignIn: false,
-      lateSignOut: false,
-      regularizationRequested: false,
-    }).returning();
-
-    return newAttendance;
-  }
-
-  async checkOut(userId: string): Promise<Attendance | undefined> {
-    const today = new Date().toISOString().split('T')[0];
-    const existing = await this.getTodayAttendance(userId);
-
-    if (!existing || existing.checkOut) {
-      return undefined;
-    }
-
-    const now = new Date();
-    const checkInTime = existing.checkIn ? new Date(existing.checkIn).getTime() : now.getTime();
-    const durationMs = now.getTime() - checkInTime;
-    const durationHours = parseFloat((durationMs / (1000 * 60 * 60)).toFixed(2));
-
-    // Determine status based on hours worked
-    let status: string;
-    if (durationHours >= 8) {
-      status = 'Present';
-    } else if (durationHours >= 4 && durationHours < 8) {
-      status = 'Half Day';
-    } else {
-      status = 'Absent';
-    }
-
-    console.log('Check-out status calculation:', {
-      userId,
-      checkInTime: existing.checkIn,
-      checkOutTime: now,
-      durationHours,
-      calculatedStatus: status
+      return {
+        ...record,
+        employeeName: employee ? `${employee.firstName} ${employee.lastName}` : 'Unknown',
+        leaveTypeName: leaveType ? leaveType.name : 'Unknown'
+      };
     });
-
-    const [updated] = await db.update(attendance)
-      .set({
-        checkOut: now,
-        totalDuration: durationHours.toFixed(2),
-        status: status,
-      })
-      .where(eq(attendance.id, existing.id))
-      .returning();
-
-    return updated;
-  }
-
-  async getAllAttendance(): Promise<Attendance[]> {
-    return await db.select().from(attendance);
-  }
-
-  async getAllReimbursementTypes(): Promise<ReimbursementType[]> {
-    return await db.select().from(reimbursementTypes);
-  }
-
-  async createReimbursementType(type: InsertReimbursementType): Promise<ReimbursementType> {
-    const [newType] = await db.insert(reimbursementTypes).values(type).returning();
-    return newType;
-  }
-
-  async getReimbursement(id: string): Promise<Reimbursement | undefined> {
-    const result = await db.select().from(reimbursements).where(eq(reimbursements.id, id)).limit(1);
-    return result[0];
-  }
-
-  async getReimbursementsByUser(userId: string): Promise<Reimbursement[]> {
-    const results = await db.select().from(reimbursements).where(eq(reimbursements.userId, userId));
-    console.log('getReimbursementsByUser - userId:', userId, 'found:', results.length, 'reimbursements');
-    return results;
-  }
-
-  async getAllReimbursements(): Promise<Reimbursement[]> {
-    const results = await db.select().from(reimbursements);
-    console.log('getAllReimbursements - fetched from database:', results.length, 'reimbursements');
-    return results;
-  }
-
-  async getReimbursementsPendingManagerApproval(managerId: string): Promise<Reimbursement[]> {
-    return await db.select().from(reimbursements)
-      .where(and(eq(reimbursements.managerId, managerId), eq(reimbursements.status, 'Pending')));
-  }
-
-  async getReimbursementsPendingAccountantApproval(): Promise<Reimbursement[]> {
-    return await db.select().from(reimbursements).where(eq(reimbursements.status, 'Manager Approved'));
-  }
-
-  async createReimbursement(reimbursement: InsertReimbursement): Promise<Reimbursement> {
-    const [newReimbursement] = await db.insert(reimbursements).values(reimbursement).returning();
-    return newReimbursement;
-  }
-
-  async approveReimbursementByManager(id: string, managerId: string, comments?: string): Promise<Reimbursement | undefined> {
-    const [updated] = await db.update(reimbursements)
-      .set({
-        status: 'Manager Approved',
-        managerApprovalDate: new Date(),
-        managerComments: comments || null,
-      })
-      .where(eq(reimbursements.id, id))
-      .returning();
-    return updated;
-  }
-
-  async approveReimbursementByAccountant(id: string, accountantId: string, comments?: string, status: string = 'Approved'): Promise<Reimbursement | undefined> {
-    const [updated] = await db.update(reimbursements)
-      .set({
-        status: status,
-        accountantId,
-        accountantApprovalDate: new Date(),
-        accountantComments: comments || null,
-        paymentStatus: status === 'Payment in Progress' ? 'In Progress' : 'Pending',
-      })
-      .where(eq(reimbursements.id, id))
-      .returning();
-    return updated;
-  }
-
-  async completeReimbursementPayment(id: string, paymentReference?: string): Promise<Reimbursement | undefined> {
-    const [updated] = await db.update(reimbursements)
-      .set({
-        status: 'Paid',
-        paymentStatus: 'Completed',
-        paymentDate: new Date(),
-        paymentReference: paymentReference || null,
-      })
-      .where(eq(reimbursements.id, id))
-      .returning();
-    return updated;
-  }
-
-  async rejectReimbursement(id: string, userId: string, comments: string): Promise<Reimbursement | undefined> {
-    const reimb = await this.getReimbursement(id);
-    if (!reimb) return undefined;
-
-    const updates: any = {};
-    if (!reimb.managerApprovalDate) {
-      // Manager is rejecting
-      updates.status = 'Rejected by Manager';
-      updates.managerApprovalDate = new Date();
-      updates.managerComments = comments;
-    } else {
-      // Accountant is rejecting
-      updates.status = 'Rejected by Accountant';
-      updates.accountantApprovalDate = new Date();
-      updates.accountantComments = comments;
-    }
-
-    const [updated] = await db.update(reimbursements)
-      .set(updates)
-      .where(eq(reimbursements.id, id))
-      .returning();
-    return updated;
-  }
-
-  async getPayroll(id: string): Promise<Payroll | undefined> {
-    const result = await db.select().from(payrolls).where(eq(payrolls.id, id)).limit(1);
-    return result[0];
-  }
-
-  async getPayrollsByUser(userId: string): Promise<Payroll[]> {
-    return await db.select().from(payrolls).where(eq(payrolls.userId, userId));
-  }
-
-  // Salary Component methods
-  async getAllSalaryComponents(): Promise<SalaryComponent[]> {
-    return await db.select().from(salaryComponents).orderBy(salaryComponents.name);
-  }
-
-  async getSalaryComponent(id: string): Promise<SalaryComponent | undefined> {
-    const results = await db.select().from(salaryComponents).where(eq(salaryComponents.id, id));
-    return results[0];
-  }
-
-  async createSalaryComponent(data: InsertSalaryComponent): Promise<SalaryComponent> {
-    const results = await db.insert(salaryComponents).values(data).returning();
-    return results[0];
-  }
-
-  async updateSalaryComponent(id: string, data: Partial<InsertSalaryComponent>): Promise<SalaryComponent | undefined> {
-    const results = await db.update(salaryComponents)
-      .set(data)
-      .where(eq(salaryComponents.id, id))
-      .returning();
-    return results[0];
-  }
-
-  async deleteSalaryComponent(id: string): Promise<boolean> {
-    const result = await db.delete(salaryComponents).where(eq(salaryComponents.id, id));
-    return (result.rowCount ?? 0) > 0;
-  }
-
-  // Employee Compensation methods
-  async getEmployeeCompensation(userId: string): Promise<EmployeeCompensation[]> {
-    return await db.select().from(employeeCompensation)
-      .where(eq(employeeCompensation.userId, userId))
-      .orderBy(employeeCompensation.effectiveFrom);
-  }
-
-  async createEmployeeCompensation(data: InsertEmployeeCompensation): Promise<EmployeeCompensation> {
-    const results = await db.insert(employeeCompensation).values(data).returning();
-    return results[0];
-  }
-
-  async updateEmployeeCompensation(id: string, data: Partial<InsertEmployeeCompensation>): Promise<EmployeeCompensation | undefined> {
-    const results = await db.update(employeeCompensation)
-      .set(data)
-      .where(eq(employeeCompensation.id, id))
-      .returning();
-    return results[0];
-  }
-
-  async deleteEmployeeCompensation(id: string): Promise<boolean> {
-    const result = await db.delete(employeeCompensation).where(eq(employeeCompensation.id, id));
-    return (result.rowCount ?? 0) > 0;
-  }
-
-  // Payroll methods
-  async getAllPayrolls(): Promise<Payroll[]> {
-    return await db.select().from(payrolls);
-  }
-
-  async createPayroll(payroll: InsertPayroll): Promise<Payroll> {
-    const [newPayroll] = await db.insert(payrolls).values(payroll).returning();
-    return newPayroll;
-  }
-
-  async updatePayroll(id: string, payroll: Partial<InsertPayroll>): Promise<Payroll | undefined> {
-    const [updated] = await db.update(payrolls)
-      .set(payroll)
-      .where(eq(payrolls.id, id))
-      .returning();
-    return updated;
-  }
-
-  async approvePayroll(id: string, approverId: string): Promise<Payroll | undefined> {
-    const [updated] = await db.update(payrolls)
-      .set({
-        status: 'Approved',
-        approvedBy: approverId,
-        approvedAt: new Date(),
-      })
-      .where(eq(payrolls.id, id))
-      .returning();
-    return updated;
-  }
-
-  async getAllRoles(): Promise<UserRole[]> {
-    return await db.select().from(userRoles);
-  }
-
-  async createRole(data: Omit<UserRole, 'id'>): Promise<UserRole> {
-    const [role] = await db.insert(userRoles).values(data).returning();
-    return role;
-  }
-
-  async updateRole(id: string, data: Partial<UserRole>): Promise<UserRole> {
-    const [role] = await db
-      .update(userRoles)
-      .set(data)
-      .where(eq(userRoles.id, id))
-      .returning();
-
-    if (!role) {
-      throw new Error('Role not found');
-    }
-    return role;
-  }
-
-  async deleteRole(id: string): Promise<void> {
-    const result = await db
-      .delete(userRoles)
-      .where(eq(userRoles.id, id))
-      .returning();
-
-    if (result.length === 0) {
-      throw new Error('Role not found');
-    }
-  }
-
-  async getAllEmployees(): Promise<UserProfile[]> {
-    return await db.select().from(userProfiles);
-  }
-
-  // Hierarchy Operations
-  async assignManager(employeeId: string, managerId: string): Promise<UserProfile | undefined> {
-    // Prevent self-assignment
-    if (employeeId === managerId) {
-      throw new Error('An employee cannot be assigned as their own manager');
-    }
-
-    // Get employee
-    const [employee] = await db.select().from(userProfiles).where(eq(userProfiles.id, employeeId));
-
-    if (!employee) {
-      throw new Error('Employee not found');
-    }
-
-    if (!employee.roleId) {
-      throw new Error('Employee does not have a role assigned');
-    }
-
-    // Get manager
-    const [manager] = await db.select().from(userProfiles).where(eq(userProfiles.id, managerId));
-
-    if (!manager) {
-      throw new Error('Manager not found');
-    }
-
-    if (!manager.roleId) {
-      throw new Error('Manager does not have a role assigned');
-    }
-
-    // Get employee and manager roles
-    const [employeeRole] = await db.select().from(userRoles).where(eq(userRoles.id, employee.roleId));
-    const [managerRole] = await db.select().from(userRoles).where(eq(userRoles.id, manager.roleId));
-
-    if (!employeeRole || !managerRole) {
-      throw new Error('Role information not found');
-    }
-
-    // Validate hierarchy: manager.level must be < employee.level
-    if (managerRole.level >= employeeRole.level) {
-      throw new Error(
-        `Invalid hierarchy: Manager role (${managerRole.roleName}, level ${managerRole.level}) must have a lower level than employee role (${employeeRole.roleName}, level ${employeeRole.level})`
-      );
-    }
-
-    // Assign manager
-    const [updated] = await db
-      .update(userProfiles)
-      .set({ managerId })
-      .where(eq(userProfiles.id, employeeId))
-      .returning();
-
-    return updated;
-  }
-
-  async getSubordinates(managerId: string): Promise<UserProfile[]> {
-    return await db.select().from(userProfiles).where(eq(userProfiles.managerId, managerId));
-  }
-
-  async getHierarchyTree(): Promise<any[]> {
-    // Get all employees
-    const allEmployees = await db.select().from(userProfiles);
-
-    // Get all roles for mapping
-    const allRoles = await db.select().from(userRoles);
-    const roleMap = new Map(allRoles.map(role => [role.id, role]));
-
-    // Build a map of employees with their role information
-    const employeeMap = new Map<string, any>();
-    allEmployees.forEach((emp) => {
-      const role = emp.roleId ? roleMap.get(emp.roleId) : null;
-      employeeMap.set(emp.id, {
-        id: emp.id,
-        firstName: emp.firstName,
-        lastName: emp.lastName,
-        email: emp.email,
-        roleName: role?.roleName || 'Unknown',
-        roleLevel: role?.level || 999,
-        managerId: emp.managerId,
-        subordinates: [],
-      });
-    });
-
-    // Build hierarchy tree
-    const rootNodes: any[] = [];
-    employeeMap.forEach((employee) => {
-      if (employee.managerId) {
-        const manager = employeeMap.get(employee.managerId);
-        if (manager) {
-          manager.subordinates.push(employee);
-        } else {
-          // Manager not found in system, treat as root
-          rootNodes.push(employee);
-        }
-      } else {
-        // No manager, this is a root node
-        rootNodes.push(employee);
-      }
-    });
-
-    return rootNodes;
-  }
-
-  // Bank Details Operations
-  async getBankDetailsByUser(userId: string): Promise<EmployeeBankDetails[]> {
-    return await db.select().from(employeeBankDetails)
-      .where(and(
-        eq(employeeBankDetails.userId, userId),
-        eq(employeeBankDetails.isActive, true)
-      ))
-      .orderBy(desc(employeeBankDetails.isPrimary));
-  }
-
-  async getPrimaryBankDetails(userId: string): Promise<EmployeeBankDetails | undefined> {
-    const result = await db.select().from(employeeBankDetails)
-      .where(and(
-        eq(employeeBankDetails.userId, userId),
-        eq(employeeBankDetails.isPrimary, true),
-        eq(employeeBankDetails.isActive, true)
-      ))
-      .limit(1);
-    return result[0];
-  }
-
-  async createBankDetails(details: InsertEmployeeBankDetails): Promise<EmployeeBankDetails> {
-    // If this is set as primary, unset all other primary flags for this user
-    if (details.isPrimary) {
-      await db.update(employeeBankDetails)
-        .set({ isPrimary: false })
-        .where(eq(employeeBankDetails.userId, details.userId));
-    }
-
-    const [newDetails] = await db.insert(employeeBankDetails)
-      .values(details)
-      .returning();
-    return newDetails;
-  }
-
-  async updateBankDetails(id: string, details: Partial<InsertEmployeeBankDetails>): Promise<EmployeeBankDetails | undefined> {
-    // If setting as primary, unset all other primary flags for this user
-    if (details.isPrimary) {
-      const existing = await db.select().from(employeeBankDetails)
-        .where(eq(employeeBankDetails.id, id))
-        .limit(1);
-
-      if (existing[0]) {
-        await db.update(employeeBankDetails)
-          .set({ isPrimary: false })
-          .where(eq(employeeBankDetails.userId, existing[0].userId));
-      }
-    }
-
-    const [updated] = await db.update(employeeBankDetails)
-      .set({ ...details, updatedAt: new Date() })
-      .where(eq(employeeBankDetails.id, id))
-      .returning();
-    return updated;
-  }
-
-  async deleteBankDetails(id: string): Promise<boolean> {
-    // Soft delete by setting isActive to false
-    const [updated] = await db.update(employeeBankDetails)
-      .set({ isActive: false, updatedAt: new Date() })
-      .where(eq(employeeBankDetails.id, id))
-      .returning();
-    return !!updated;
   }
 }

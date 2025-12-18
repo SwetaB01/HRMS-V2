@@ -2456,6 +2456,80 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Leave Carry Forward Routes
+  app.post("/api/leave-carry-forward/process", requireHROrAdmin, async (req, res) => {
+    try {
+      const { fromYear, toYear } = req.body;
+
+      if (!fromYear || !toYear) {
+        return res.status(400).json({
+          message: "fromYear and toYear are required"
+        });
+      }
+
+      if (toYear !== fromYear + 1) {
+        return res.status(400).json({
+          message: "toYear must be exactly one year after fromYear"
+        });
+      }
+
+      const results = await storage.processLeaveCarryForward(fromYear, toYear);
+
+      res.json({
+        message: `Processed carry forward for ${results.length} employees`,
+        fromYear,
+        toYear,
+        results
+      });
+    } catch (error: any) {
+      console.error('Failed to process carry forward:', error);
+      res.status(500).json({ message: error.message || "Failed to process carry forward" });
+    }
+  });
+
+  app.get("/api/leave-carry-forward/history", requireAuth, async (req, res) => {
+    try {
+      const userId = req.query.userId as string | undefined;
+      const year = req.query.year ? parseInt(req.query.year as string) : undefined;
+
+      const currentUserId = req.session.userId!;
+      const currentUser = await storage.getUserProfile(currentUserId);
+      
+      let userRole = req.session.userRole;
+      if (!userRole && currentUser?.roleId) {
+        const role = await storage.getUserRole(currentUser.roleId);
+        if (role) {
+          userRole = {
+            accessLevel: role.accessLevel,
+            roleName: role.roleName
+          };
+        }
+      }
+
+      // Employees can only see their own history
+      let queryUserId = userId;
+      if (userRole?.accessLevel === 'Employee') {
+        queryUserId = currentUserId;
+      }
+
+      const history = await storage.getCarryForwardHistory(queryUserId, year);
+      res.json(history);
+    } catch (error: any) {
+      console.error('Failed to fetch carry forward history:', error);
+      res.status(500).json({ message: error.message || "Failed to fetch history" });
+    }
+  });
+
+  app.get("/api/leave-carry-forward/summary", requireHROrAdmin, async (req, res) => {
+    try {
+      const summary = await storage.getCarryForwardSummary();
+      res.json(summary);
+    } catch (error: any) {
+      console.error('Failed to fetch carry forward summary:', error);
+      res.status(500).json({ message: error.message || "Failed to fetch summary" });
+    }
+  });
+
   // Holiday Routes - All authenticated users can view
   app.get("/api/holidays", requireAuth, async (req, res) => {
     try {

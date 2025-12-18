@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
-import { Plus, Calendar, CheckCircle, XCircle, Users, Check, X } from "lucide-react";
+import { Plus, Calendar, CheckCircle, XCircle, Users, Check, X, ArrowRightLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -46,6 +46,10 @@ export default function Leaves() {
   const [quotaLeaveTypeId, setQuotaLeaveTypeId] = useState("");
   const [quotaAmount, setQuotaAmount] = useState("10");
   const [quotaYear, setQuotaYear] = useState(new Date().getFullYear().toString());
+  const [isCarryForwardDialogOpen, setIsCarryForwardDialogOpen] = useState(false);
+  const [carryFromYear, setCarryFromYear] = useState(new Date().getFullYear().toString());
+  const [carryToYear, setCarryToYear] = useState((new Date().getFullYear() + 1).toString());
+  const [isProcessingCarryForward, setIsProcessingCarryForward] = useState(false);
 
   const { data: leaves, isLoading, refetch } = useQuery<Leave[]>({
     queryKey: ["/api/leaves"],
@@ -163,6 +167,35 @@ export default function Leaves() {
     },
   });
 
+  const handleCarryForward = async () => {
+    setIsProcessingCarryForward(true);
+    try {
+      const response = await fetch("/api/leave-carry-forward/process", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          fromYear: parseInt(carryFromYear),
+          toYear: parseInt(carryToYear),
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || "Failed to process carry forward");
+      }
+
+      const result = await response.json();
+      queryClient.invalidateQueries({ queryKey: ["/api/leave-balance"] });
+      setIsCarryForwardDialogOpen(false);
+      alert(`${result.message}\n\nCarried Forward: ${result.results.reduce((sum: number, r: any) => sum + r.carriedForward, 0)} leaves\nLapsed: ${result.results.reduce((sum: number, r: any) => sum + r.lapsed, 0)} leaves`);
+    } catch (error: any) {
+      alert(error.message || "Failed to process carry forward");
+    } finally {
+      setIsProcessingCarryForward(false);
+    }
+  };
+
   const handleApprove = () => {
     if (selectedLeave) {
       approveLeaveMutation.mutate(selectedLeave.id);
@@ -225,6 +258,70 @@ export default function Leaves() {
         <div className="flex gap-2">
           {(currentUser?.accessLevel === 'Admin' || currentUser?.accessLevel === 'HR') && (
             <>
+              <Dialog open={isCarryForwardDialogOpen} onOpenChange={setIsCarryForwardDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button variant="outline">
+                    <ArrowRightLeft className="h-4 w-4 mr-2" />
+                    Process Carry Forward
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Process Leave Carry Forward</DialogTitle>
+                    <DialogDescription>
+                      Carry forward unused Planned Leaves (max 15 per employee)
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4">
+                    <div>
+                      <label className="text-sm font-medium">From Year</label>
+                      <input
+                        type="number"
+                        className="w-full mt-1 p-2 border rounded-md"
+                        value={carryFromYear}
+                        onChange={(e) => {
+                          setCarryFromYear(e.target.value);
+                          setCarryToYear((parseInt(e.target.value) + 1).toString());
+                        }}
+                        min="2020"
+                        max="2030"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">To Year</label>
+                      <input
+                        type="number"
+                        className="w-full mt-1 p-2 border rounded-md"
+                        value={carryToYear}
+                        disabled
+                      />
+                    </div>
+                    <div className="bg-blue-50 p-3 rounded-md text-sm">
+                      <p className="font-medium mb-1">Carry Forward Rules:</p>
+                      <ul className="list-disc list-inside space-y-1 text-xs">
+                        <li>Only Planned Leaves are carried forward</li>
+                        <li>Maximum 15 leaves per employee</li>
+                        <li>Excess leaves will be lapsed</li>
+                      </ul>
+                    </div>
+                    <div className="flex justify-end gap-4">
+                      <Button
+                        variant="outline"
+                        onClick={() => setIsCarryForwardDialogOpen(false)}
+                        disabled={isProcessingCarryForward}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        onClick={handleCarryForward}
+                        disabled={isProcessingCarryForward}
+                      >
+                        {isProcessingCarryForward ? "Processing..." : "Process Carry Forward"}
+                      </Button>
+                    </div>
+                  </div>
+                </DialogContent>
+              </Dialog>
               <Button
                 variant="outline"
                 onClick={async () => {

@@ -348,3 +348,23 @@ export const insertEmployeeBankDetailsSchema = createInsertSchema(employeeBankDe
 });
 export type InsertEmployeeBankDetails = z.infer<typeof insertEmployeeBankDetailsSchema>;
 export type EmployeeBankDetails = typeof employeeBankDetails.$inferSelect;
+
+// Leave Carry Forward Table
+export const leaveCarryForward = pgTable("leave_carry_forward", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => userProfiles.id),
+  leaveTypeId: varchar("leave_type_id").notNull().references(() => leaveTypes.id),
+  fromYear: integer("from_year").notNull(),
+  toYear: integer("to_year").notNull(),
+  availableLeaves: numeric("available_leaves").notNull(),
+  carriedForwardLeaves: numeric("carried_forward_leaves").notNull(),
+  lapsedLeaves: numeric("lapsed_leaves").notNull(),
+  processedAt: timestamp("processed_at").defaultNow(),
+});
+
+export const insertLeaveCarryForwardSchema = createInsertSchema(leaveCarryForward).omit({ 
+  id: true, 
+  processedAt: true 
+});
+export type InsertLeaveCarryForward = z.infer<typeof insertLeaveCarryForwardSchema>;
+export type LeaveCarryForward = typeof leaveCarryForward.$inferSelect;
