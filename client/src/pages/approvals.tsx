@@ -203,6 +203,7 @@ export default function Approvals() {
         throw new Error(errorData.message || "Failed to approve regularization");
       }
 
+      queryClient.invalidateQueries({ queryKey: ["/api/attendance/all"] });
       queryClient.invalidateQueries({ queryKey: ["/api/attendance"] });
       setIsAttendanceApproveDialogOpen(false);
       setComments("");
@@ -233,6 +234,7 @@ export default function Approvals() {
         throw new Error(errorData.message || "Failed to reject regularization");
       }
 
+      queryClient.invalidateQueries({ queryKey: ["/api/attendance/all"] });
       queryClient.invalidateQueries({ queryKey: ["/api/attendance"] });
       setIsAttendanceRejectDialogOpen(false);
       setComments("");
