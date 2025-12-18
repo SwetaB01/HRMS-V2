@@ -1,3 +1,4 @@
+
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -66,6 +67,17 @@ export function LeaveForm({ onSuccess }: LeaveFormProps) {
     queryKey: ["/api/leave-types"],
   });
 
+  const { data: leaveBalance } = useQuery<Array<{ 
+    id: string; 
+    userId: string; 
+    leaveTypeId: string; 
+    totalLeaves: string; 
+    usedLeaves: string; 
+    year: number; 
+  }>>({
+    queryKey: ["/api/leave-balance"],
+  });
+
   const form = useForm<LeaveFormData>({
     resolver: zodResolver(leaveFormSchema),
     defaultValues: {
@@ -86,6 +98,16 @@ export function LeaveForm({ onSuccess }: LeaveFormProps) {
   const leaveDays = useMemo(() => {
     return calculateLeaveDays(watchedFromDate || "", watchedToDate || "", watchedHalfDay || false);
   }, [watchedFromDate, watchedToDate, watchedHalfDay]);
+
+  // Get available leaves for each leave type
+  const getAvailableLeaves = (leaveTypeId: string): number => {
+    if (!leaveBalance) return 0;
+    const balance = leaveBalance.find(b => b.leaveTypeId === leaveTypeId);
+    if (!balance) return 0;
+    const total = parseFloat(balance.totalLeaves || '0');
+    const used = parseFloat(balance.usedLeaves || '0');
+    return total - used;
+  };
 
   const handleSubmit = async (data: LeaveFormData) => {
     setIsLoading(true);
@@ -141,11 +163,19 @@ export function LeaveForm({ onSuccess }: LeaveFormProps) {
                 </FormControl>
                 <SelectContent>
                   {leaveTypes && leaveTypes.length > 0 ? (
-                    leaveTypes.map((type) => (
-                      <SelectItem key={type.id} value={type.id}>
-                        {type.name}
-                      </SelectItem>
-                    ))
+                    leaveTypes.map((type) => {
+                      const available = getAvailableLeaves(type.id);
+                      return (
+                        <SelectItem key={type.id} value={type.id}>
+                          <div className="flex items-center justify-between w-full gap-3">
+                            <span>{type.name}</span>
+                            <span className="text-xs text-muted-foreground">
+                              ({available} {available === 1 ? 'day' : 'days'} available)
+                            </span>
+                          </div>
+                        </SelectItem>
+                      );
+                    })
                   ) : (
                     <div className="px-2 py-6 text-center text-sm text-muted-foreground">
                       No leave types available

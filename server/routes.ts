@@ -2230,6 +2230,114 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Auto-assign leaves to existing employees who joined Jan 1-15, 2025 - Admin only
+  app.post("/api/leave-quota/assign-existing-employees", requireAdmin, async (req, res) => {
+    try {
+      const allEmployees = await storage.getAllUserProfiles();
+      const allLeaveTypes = await storage.getAllLeaveTypes();
+      
+      const sickLeave = allLeaveTypes.find(lt => lt.name === 'Sick Leave');
+      const plannedLeave = allLeaveTypes.find(lt => lt.name === 'Planned Leave');
+      const publicHoliday = allLeaveTypes.find(lt => lt.name === 'Public Holiday');
+
+      const processed = [];
+      const skipped = [];
+
+      for (const employee of allEmployees) {
+        if (!employee.joiningDate) {
+          skipped.push({
+            employeeId: employee.id,
+            employeeName: `${employee.firstName} ${employee.lastName}`,
+            reason: 'No joining date'
+          });
+          continue;
+        }
+
+        const joiningDate = new Date(employee.joiningDate);
+        const year = joiningDate.getFullYear();
+        const month = joiningDate.getMonth();
+        const day = joiningDate.getDate();
+
+        // Check if joining between Jan 1-15, 2025
+        if (year === 2025 && month === 0 && day >= 1 && day <= 15) {
+          const remainingMonths = 12 - month;
+
+          try {
+            // Assign Sick Leave (0.5 per month, prorated)
+            if (sickLeave) {
+              const sickLeaveDays = (0.5 * remainingMonths).toFixed(1);
+              const existing = await storage.getLeaveLedgerByUserAndType(employee.id, sickLeave.id, 2025);
+              
+              if (!existing) {
+                await storage.createLeaveLedger({
+                  userId: employee.id,
+                  leaveTypeId: sickLeave.id,
+                  totalLeaves: sickLeaveDays,
+                  usedLeaves: "0",
+                  year: 2025,
+                });
+              }
+            }
+
+            // Assign Planned Leave (2 per month, prorated)
+            if (plannedLeave) {
+              const plannedLeaveDays = (2 * remainingMonths).toString();
+              const existing = await storage.getLeaveLedgerByUserAndType(employee.id, plannedLeave.id, 2025);
+              
+              if (!existing) {
+                await storage.createLeaveLedger({
+                  userId: employee.id,
+                  leaveTypeId: plannedLeave.id,
+                  totalLeaves: plannedLeaveDays,
+                  usedLeaves: "0",
+                  year: 2025,
+                });
+              }
+            }
+
+            // Assign Public Holiday (10 per year, fixed)
+            if (publicHoliday) {
+              const existing = await storage.getLeaveLedgerByUserAndType(employee.id, publicHoliday.id, 2025);
+              
+              if (!existing) {
+                await storage.createLeaveLedger({
+                  userId: employee.id,
+                  leaveTypeId: publicHoliday.id,
+                  totalLeaves: "10",
+                  usedLeaves: "0",
+                  year: 2025,
+                });
+              }
+            }
+
+            processed.push({
+              employeeId: employee.id,
+              employeeName: `${employee.firstName} ${employee.lastName}`,
+              joiningDate: employee.joiningDate
+            });
+          } catch (error) {
+            console.error(`Failed to assign leaves to ${employee.id}:`, error);
+          }
+        } else {
+          skipped.push({
+            employeeId: employee.id,
+            employeeName: `${employee.firstName} ${employee.lastName}`,
+            reason: `Joining date not in Jan 1-15, 2025 range (${employee.joiningDate})`
+          });
+        }
+      }
+
+      res.json({
+        message: `Processed ${processed.length} employees, skipped ${skipped.length}`,
+        processed,
+        skipped
+      });
+    } catch (error: any) {
+      console.error('Failed to assign leaves to existing employees:', error);
+      res.status(500).json({ message: error.message || "Failed to assign leaves" });
+    }
+  });
+
   // Delete all leave quotas from all employees - HR and Admin only
   app.delete("/api/leave-quota/delete-all", requireHROrAdmin, async (req, res) => {
     try {

@@ -227,6 +227,30 @@ export default function Leaves() {
               <Button
                 variant="outline"
                 onClick={async () => {
+                  if (confirm('Assign leaves to all existing employees who joined between Jan 1-15, 2025?')) {
+                    try {
+                      const response = await fetch('/api/leave-quota/assign-existing-employees', {
+                        method: 'POST',
+                        credentials: 'include',
+                      });
+                      if (!response.ok) {
+                        const error = await response.json();
+                        throw new Error(error.message || 'Failed to assign leaves');
+                      }
+                      const result = await response.json();
+                      queryClient.invalidateQueries({ queryKey: ["/api/leave-balance"] });
+                      alert(result.message);
+                    } catch (error: any) {
+                      alert(error.message || 'Failed to assign leaves');
+                    }
+                  }
+                }}
+              >
+                Assign to Existing Employees
+              </Button>
+              <Button
+                variant="outline"
+                onClick={async () => {
                   if (confirm('Are you sure you want to delete all leave quotas from all employees? This action cannot be undone.')) {
                     try {
                       const response = await fetch('/api/leave-quota/delete-all', {
