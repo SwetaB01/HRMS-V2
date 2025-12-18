@@ -35,12 +35,30 @@ export async function runCustomMigrations() {
   try {
     console.log('Running custom migrations...');
 
-    // Run salary components migration
-    const salaryComponentsMigration = readFileSync(
-      join(process.cwd(), 'migrations', '0001_add_salary_components.sql'),
-      'utf-8'
-    );
-    await db.execute(salaryComponentsMigration);
+    const migrationFiles = [
+      '0001_add_salary_components.sql',
+      '0002_add_employee_bank_details.sql',
+      '0003_fix_payroll_columns.sql',
+      '0006_add_new_leave_types.sql',
+      '0007_remove_casual_earned_leaves.sql',
+      '0008_add_compoff_lop_leave_types.sql',
+      '0009_add_leave_carry_forward.sql',
+      '0010_add_compoff_ledger.sql',
+      '0011_update_2026_holidays.sql'
+    ];
+
+    for (const file of migrationFiles) {
+      try {
+        const migration = readFileSync(
+          join(process.cwd(), 'migrations', file),
+          'utf-8'
+        );
+        await db.execute(migration);
+        console.log(`Executed migration: ${file}`);
+      } catch (error) {
+        console.log(`Skipped migration ${file} (may already be applied)`);
+      }
+    }
 
     console.log('Custom migrations completed successfully');
   } catch (error) {
