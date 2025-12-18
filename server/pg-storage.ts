@@ -578,6 +578,142 @@ export class PostgresStorage implements IStorage {
     return result.length > 0;
   }
 
+  async getAttendance(id: string): Promise<Attendance | undefined> {
+    const result = await db.select().from(attendance).where(eq(attendance.id, id)).limit(1);
+    return result[0];
+  }
+
+  async getTodayAttendance(userId: string): Promise<Attendance | undefined> {
+    const today = new Date().toISOString().split('T')[0];
+    return await this.getAttendanceByDate(userId, today);
+  }
+
+  async checkIn(userId: string): Promise<Attendance> {
+    const today = new Date().toISOString().split('T')[0];
+    const existing = await this.getAttendanceByDate(userId, today);
+    
+    if (existing) {
+      throw new Error('Already checked in today');
+    }
+
+    const [attendance] = await db.insert(attendance)
+      .values({
+        userId,
+        attendanceDate: today,
+        status: 'Present',
+        checkIn: new Date(),
+        checkOut: null,
+        totalDuration: null,
+        earlySignIn: false,
+        earlySignOut: false,
+        lateSignIn: false,
+        lateSignOut: false,
+        regularizationRequested: false,
+      })
+      .returning();
+    
+    return attendance;
+  }
+
+  async checkOut(userId: string): Promise<Attendance | undefined> {
+    const today = new Date().toISOString().split('T')[0];
+    const existing = await this.getAttendanceByDate(userId, today);
+    
+    if (!existing || existing.checkOut) {
+      return undefined;
+    }
+
+    const checkOutTime = new Date();
+    const duration = existing.checkIn 
+      ? (checkOutTime.getTime() - new Date(existing.checkIn).getTime()) / (1000 * 60 * 60)
+      : 0;
+
+    const [updated] = await db.update(attendance)
+      .set({
+        checkOut: checkOutTime,
+        totalDuration: duration.toFixed(2),
+      })
+      .where(eq(attendance.id, existing.id))
+      .returning();
+    
+    return updated;
+  }
+
+  async assignManager(employeeId: string, managerId: string): Promise<UserProfile | undefined> {
+    // Validate that manager exists and is not the same as employee
+    if (employeeId === managerId) {
+      throw new Error('An employee cannot be their own manager');
+    }
+
+    const manager = await this.getUserProfile(managerId);
+    if (!manager) {
+      throw new Error('Manager not found');
+    }
+
+    // Update employee's manager
+    return await this.updateUserProfile(employeeId, { managerId });
+  }
+
+  async getSubordinates(managerId: string): Promise<UserProfile[]> {
+    return await db.select().from(userProfiles).where(eq(userProfiles.managerId, managerId));
+  }
+
+  async getHierarchyTree(): Promise<any[]> {
+    const allUsers = await this.getAllUserProfiles();
+    
+    // Build hierarchy tree (simplified version)
+    const buildTree = (parentId: string | null): any[] => {
+      return allUsers
+        .filter(user => user.managerId === parentId)
+        .map(user => ({
+          ...user,
+          subordinates: buildTree(user.id)
+        }));
+    };
+    
+    return buildTree(null);
+  }
+
+  async createLeaveLedger(ledger: InsertLeaveLedger): Promise<LeaveLedger> {
+    const [newLedger] = await db.insert(leaveLedgers).values(ledger).returning();
+    return newLedger;
+  }
+
+  async updateLeaveLedger(id: string, ledger: Partial<InsertLeaveLedger>): Promise<LeaveLedger | undefined> {
+    const [updated] = await db.update(leaveLedgers)
+      .set(ledger)
+      .where(eq(leaveLedgers.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getBankDetailsByUser(userId: string): Promise<EmployeeBankDetails[]> {
+    return await db.select().from(employeeBankDetails).where(eq(employeeBankDetails.userId, userId));
+  }
+
+  async createBankDetails(details: InsertEmployeeBankDetails): Promise<EmployeeBankDetails> {
+    const [newDetails] = await db.insert(employeeBankDetails).values(details).returning();
+    return newDetails;
+  }
+
+  async updateBankDetails(id: string, details: Partial<InsertEmployeeBankDetails>): Promise<EmployeeBankDetails | undefined> {
+    const [updated] = await db.update(employeeBankDetails)
+      .set({
+        ...details,
+        updatedAt: new Date(),
+      })
+      .where(eq(employeeBankDetails.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteBankDetails(id: string): Promise<boolean> {
+    const result = await db.delete(employeeBankDetails)
+      .where(eq(employeeBankDetails.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
   async getAllHolidays(): Promise<Holiday[]> {
     return await db.select().from(holidays);
   }
@@ -625,6 +761,10 @@ export class PostgresStorage implements IStorage {
     return await db.select().from(reimbursements).where(eq(reimbursements.userId, userId));
   }
 
+  async getAllReimbursements(): Promise<Reimbursement[]> {
+    return await db.select().from(reimbursements);
+  }
+
   async createReimbursement(reimbursement: InsertReimbursement): Promise<Reimbursement> {
     const [newReimbursement] = await db.insert(reimbursements).values(reimbursement).returning();
     return newReimbursement;
@@ -645,8 +785,84 @@ export class PostgresStorage implements IStorage {
     return result.length > 0;
   }
 
+  async approveReimbursementByManager(id: string, managerId: string, comments?: string): Promise<Reimbursement | undefined> {
+    const [updated] = await db.update(reimbursements)
+      .set({
+        status: 'Approved by Manager',
+        managerId,
+        managerApprovalDate: new Date(),
+        managerComments: comments || null,
+      })
+      .where(eq(reimbursements.id, id))
+      .returning();
+    return updated;
+  }
+
+  async approveReimbursementByAccountant(id: string, accountantId: string, comments?: string, finalStatus?: string): Promise<Reimbursement | undefined> {
+    const [updated] = await db.update(reimbursements)
+      .set({
+        status: finalStatus || 'Payment in Progress',
+        accountantId,
+        accountantApprovalDate: new Date(),
+        accountantComments: comments || null,
+      })
+      .where(eq(reimbursements.id, id))
+      .returning();
+    return updated;
+  }
+
+  async rejectReimbursement(id: string, rejectedById: string, comments: string): Promise<Reimbursement | undefined> {
+    const reimbursement = await this.getReimbursement(id);
+    if (!reimbursement) return undefined;
+
+    // Determine rejection status based on current status
+    const rejectionStatus = reimbursement.status === 'Pending' || !reimbursement.managerApprovalDate
+      ? 'Rejected by Manager'
+      : 'Rejected by Accountant';
+
+    const [updated] = await db.update(reimbursements)
+      .set({
+        status: rejectionStatus,
+        [rejectionStatus.includes('Manager') ? 'managerId' : 'accountantId']: rejectedById,
+        [rejectionStatus.includes('Manager') ? 'managerApprovalDate' : 'accountantApprovalDate']: new Date(),
+        [rejectionStatus.includes('Manager') ? 'managerComments' : 'accountantComments']: comments,
+      })
+      .where(eq(reimbursements.id, id))
+      .returning();
+    return updated;
+  }
+
+  async completeReimbursementPayment(id: string, paymentReference?: string): Promise<Reimbursement | undefined> {
+    const [updated] = await db.update(reimbursements)
+      .set({
+        status: 'Paid',
+        paymentStatus: 'Paid',
+        paymentDate: new Date(),
+        paymentReference: paymentReference || null,
+      })
+      .where(eq(reimbursements.id, id))
+      .returning();
+    return updated;
+  }
+
   async getAllPayroll(): Promise<Payroll[]> {
     return await db.select().from(payrolls);
+  }
+
+  async getPayrollsByUser(userId: string): Promise<Payroll[]> {
+    return await db.select().from(payrolls).where(eq(payrolls.userId, userId));
+  }
+
+  async approvePayroll(id: string, approverId: string): Promise<Payroll | undefined> {
+    const [updated] = await db.update(payrolls)
+      .set({
+        status: 'Approved',
+        approvedBy: approverId,
+        approvedAt: new Date(),
+      })
+      .where(eq(payrolls.id, id))
+      .returning();
+    return updated;
   }
 
   async createPayroll(payroll: InsertPayroll): Promise<Payroll> {
