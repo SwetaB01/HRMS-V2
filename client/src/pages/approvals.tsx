@@ -203,8 +203,10 @@ export default function Approvals() {
         throw new Error(errorData.message || "Failed to approve regularization");
       }
 
-      queryClient.invalidateQueries({ queryKey: ["/api/attendance/all"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/attendance"] });
+      // Invalidate both query keys to ensure list refreshes
+      await queryClient.invalidateQueries({ queryKey: ["/api/attendance/all"] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/attendance"] });
+
       setIsAttendanceApproveDialogOpen(false);
       setComments("");
       setSelectedAttendance(null);
@@ -234,8 +236,10 @@ export default function Approvals() {
         throw new Error(errorData.message || "Failed to reject regularization");
       }
 
-      queryClient.invalidateQueries({ queryKey: ["/api/attendance/all"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/attendance"] });
+      // Invalidate both query keys to ensure list refreshes
+      await queryClient.invalidateQueries({ queryKey: ["/api/attendance/all"] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/attendance"] });
+
       setIsAttendanceRejectDialogOpen(false);
       setComments("");
       setSelectedAttendance(null);
@@ -480,7 +484,7 @@ export default function Approvals() {
                                 size="sm"
                                 variant="default"
                                 onClick={() => {
-                                  setSelectedLeave(leave);
+                                    setSelectedLeave(leave);
                                   setIsApproveDialogOpen(true);
                                 }}
                               >
