@@ -2332,17 +2332,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return holidayYear === year;
     });
 
-    const employeeJoinDate = new Date(joiningDate);
+    // Parse joining date at midnight UTC to avoid timezone issues
+    const employeeJoinDate = new Date(joiningDate + 'T00:00:00Z');
     let publicHolidayDays = 0;
+
+    console.log(`Calculating public holidays for employee ${employeeId}:`, {
+      joiningDate,
+      year,
+      totalHolidaysInYear: yearHolidays.length
+    });
 
     // Count only holidays on or after the joining date
     for (const holiday of yearHolidays) {
-      const holidayFromDate = new Date(holiday.fromDate);
+      // Parse holiday date at midnight UTC
+      const holidayFromDate = new Date(holiday.fromDate + 'T00:00:00Z');
+      
+      console.log(`Checking holiday: ${holiday.name}`, {
+        holidayDate: holiday.fromDate,
+        holidayFromDate: holidayFromDate.toISOString(),
+        employeeJoinDate: employeeJoinDate.toISOString(),
+        isOnOrAfterJoining: holidayFromDate >= employeeJoinDate
+      });
+      
+      // Include holidays that are on or after the joining date
       if (holidayFromDate >= employeeJoinDate) {
-        publicHolidayDays += holiday.totalHolidays || 1;
+        const holidayCount = holiday.totalHolidays || 1;
+        publicHolidayDays += holidayCount;
+        console.log(`  -> Including: ${holidayCount} day(s)`);
+      } else {
+        console.log(`  -> Excluding: before joining date`);
       }
     }
 
+    console.log(`Total public holidays assigned: ${publicHolidayDays}`);
     return publicHolidayDays;
   }
 
@@ -2462,7 +2484,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             plannedLeaveDays = 1 + (2 * (monthsRemaining - 1));
           }
 
-          // Calculate public holidays from DOJ
+          // Calculate public holidays from actual DOJ
           publicHolidayDays = await calculatePublicHolidaysForEmployee(
             employee.id,
             employee.joiningDate,
@@ -2474,7 +2496,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           sickLeaveDays = 0.5 * 12; // 6 days per year
           plannedLeaveDays = 2 * 12; // 24 days per year
           
-          // Calculate public holidays from start of year
+          // Calculate public holidays from start of assignment year
+          // Use Jan 1 of assignment year as reference since employee was already working
           publicHolidayDays = await calculatePublicHolidaysForEmployee(
             employee.id,
             `${assignmentYear}-01-01`,
@@ -2556,6 +2579,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
             year: assignmentYear,
           });
         }
+
+        console.log(`Assigned leaves for ${employee.firstName} ${employee.lastName}:`, {
+          joiningDate: employee.joiningDate,
+          assignmentYear,
+          sickLeaves: sickLeaveDays.toFixed(1),
+          plannedLeaves: plannedLeaveDays,
+          publicHolidays: publicHolidayDays
+        });
 
         results.push({
           employeeId: employee.id,
