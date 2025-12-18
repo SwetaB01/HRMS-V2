@@ -1632,55 +1632,110 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Calculate requested leave days using UTC dates to avoid timezone issues
-      // Parse dates as UTC to ensure consistent calculation
       const fromUTC = new Date(leaveData.fromDate + 'T00:00:00Z');
       const toUTC = new Date(leaveData.toDate + 'T00:00:00Z');
       const daysDiff = Math.floor((toUTC.getTime() - fromUTC.getTime()) / (1000 * 60 * 60 * 24)) + 1;
       const requestedDays = leaveData.halfDay ? 0.5 : daysDiff;
 
+      // Determine the year of the leave application
+      const leaveYear = fromUTC.getFullYear();
+      const currentYear = new Date().getFullYear();
+
       console.log('Leave days calculation:', {
         fromDate: leaveData.fromDate,
         toDate: leaveData.toDate,
-        fromUTC: fromUTC.toISOString(),
-        toUTC: toUTC.toISOString(),
+        leaveYear,
+        currentYear,
         daysDiff,
         requestedDays,
         halfDay: leaveData.halfDay
       });
 
-      // Check leave balance
+      // Check if trying to apply for future year leave
+      if (leaveYear > currentYear) {
+        // Check if employee has leaves available for current year
+        const leaveLedger = await storage.getLeaveLedgerByUser(userId);
+        const currentYearLedger = leaveLedger.find(
+          l => l.leaveTypeId === leaveData.leaveTypeId && l.year === currentYear
+        );
+
+        if (currentYearLedger) {
+          const totalLeaves = parseFloat(currentYearLedger.totalLeaves || '0');
+          const usedLeaves = parseFloat(currentYearLedger.usedLeaves || '0');
+          const availableLeaves = totalLeaves - usedLeaves;
+
+          if (availableLeaves > 0) {
+            return res.status(400).json({
+              message: `Cannot apply for leave in ${leaveYear}. You still have ${availableLeaves} days available in ${currentYear}. Please use your current year leaves first.`
+            });
+          }
+        }
+      }
+
+      // Check leave balance for the year being applied
       const leaveLedger = await storage.getLeaveLedgerByUser(userId);
-      const currentYearLedger = leaveLedger.find(
-        l => l.leaveTypeId === leaveData.leaveTypeId && l.year === new Date().getFullYear()
+      const yearLedger = leaveLedger.find(
+        l => l.leaveTypeId === leaveData.leaveTypeId && l.year === leaveYear
       );
 
-      if (currentYearLedger) {
-        const totalLeaves = parseFloat(currentYearLedger.totalLeaves || '0');
-        const usedLeaves = parseFloat(currentYearLedger.usedLeaves || '0');
-        const availableLeaves = totalLeaves - usedLeaves;
+      let isLOP = false;
+      let lopMessage = '';
 
-        console.log('Leave balance check:', {
-          userId,
-          leaveTypeId: leaveData.leaveTypeId,
-          totalLeaves,
-          usedLeaves,
-          availableLeaves,
-          requestedDays
-        });
+      if (leaveYear === currentYear) {
+        // For current year leaves
+        if (yearLedger) {
+          const totalLeaves = parseFloat(yearLedger.totalLeaves || '0');
+          const usedLeaves = parseFloat(yearLedger.usedLeaves || '0');
+          const availableLeaves = totalLeaves - usedLeaves;
+
+          console.log('Leave balance check:', {
+            userId,
+            leaveTypeId: leaveData.leaveTypeId,
+            year: leaveYear,
+            totalLeaves,
+            usedLeaves,
+            availableLeaves,
+            requestedDays
+          });
+
+          if (availableLeaves <= 0 || totalLeaves === 0) {
+            // No leaves available - mark as LOP
+            isLOP = true;
+            lopMessage = `You have no leave balance for ${currentYear}. This will be marked as Loss of Pay (LOP).`;
+          } else if (requestedDays > availableLeaves) {
+            return res.status(400).json({
+              message: `Insufficient leave balance. You have ${availableLeaves} days available but requested ${requestedDays} days.`
+            });
+          }
+        } else {
+          // No leave allocation for current year - mark as LOP
+          isLOP = true;
+          lopMessage = `You have no leave allocation for ${currentYear}. This will be marked as Loss of Pay (LOP).`;
+        }
+      } else if (leaveYear > currentYear) {
+        // For future year leaves
+        if (!yearLedger) {
+          return res.status(400).json({
+            message: `No leave allocation found for ${leaveYear}. Please contact HR to allocate leaves for the upcoming year.`
+          });
+        }
+
+        const totalLeaves = parseFloat(yearLedger.totalLeaves || '0');
+        const usedLeaves = parseFloat(yearLedger.usedLeaves || '0');
+        const availableLeaves = totalLeaves - usedLeaves;
 
         if (requestedDays > availableLeaves) {
           return res.status(400).json({
-            message: `Insufficient leave balance. You have ${availableLeaves} days available but requested ${requestedDays} days.`
+            message: `Insufficient leave balance for ${leaveYear}. You have ${availableLeaves} days available but requested ${requestedDays} days.`
           });
         }
-      } else {
-        console.warn('No leave ledger found for user, proceeding without balance check');
       }
 
       const validated = insertLeaveSchema.parse({
         ...leaveData,
         userId, // Use authenticated user's ID
         managerId, // Set manager from department or direct manager
+        status: isLOP ? 'LOP' : 'Open', // Mark as LOP if no leaves available
       });
       const leave = await storage.createLeave(validated);
 
@@ -1688,7 +1743,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         leaveId: leave.id,
         userId: leave.userId,
         managerId: leave.managerId,
-        status: leave.status
+        status: leave.status,
+        isLOP
       });
 
       // Send email notification to manager
@@ -1712,7 +1768,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Continue even if email fails
       }
 
-      res.status(201).json(leave);
+      // Return success with LOP message if applicable
+      const response = isLOP 
+        ? { ...leave, lopWarning: lopMessage }
+        : leave;
+
+      res.status(201).json(response);
     } catch (error) {
       console.error('Leave creation error:', error);
       res.status(400).json({ message: "Failed to apply for leave" });

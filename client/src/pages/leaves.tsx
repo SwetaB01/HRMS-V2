@@ -208,6 +208,7 @@ export default function Leaves() {
       "Open": "secondary",
       "Approved": "default",
       "Rejected": "destructive",
+      "LOP": "destructive",
     };
     return <Badge variant={variants[status] || "secondary"}>{status}</Badge>;
   };

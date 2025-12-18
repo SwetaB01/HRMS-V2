@@ -125,7 +125,7 @@ export const leaves = pgTable("leaves", {
   toDate: date("to_date").notNull(),
   halfDay: boolean("half_day").default(false),
   reason: text("reason").notNull(),
-  status: text("status").notNull().default("Open"),
+  status: text("status").notNull().default("Open"), // Open, Approved, Rejected, LOP
   postingDate: timestamp("posting_date").defaultNow(),
   managerId: varchar("manager_id").references(() => userProfiles.id),
   managerApprovalDate: timestamp("manager_approval_date"),

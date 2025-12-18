@@ -134,6 +134,13 @@ export function LeaveForm({ onSuccess }: LeaveFormProps) {
         return;
       }
 
+      const result = await response.json();
+
+      // Show LOP warning if applicable
+      if (result.lopWarning) {
+        alert(`Leave application submitted.\n\n${result.lopWarning}`);
+      }
+
       queryClient.invalidateQueries({ queryKey: ["/api/leaves"] });
       queryClient.invalidateQueries({ queryKey: ["/api/leave-balance"] });
       onSuccess();
