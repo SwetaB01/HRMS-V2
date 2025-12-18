@@ -67,7 +67,8 @@ app.use((req, res, next) => {
     '0006_add_new_leave_types.sql',
     '0007_remove_casual_earned_leaves.sql',
     '0008_add_compoff_lop_leave_types.sql',
-    '0009_add_leave_carry_forward.sql'
+    '0009_add_leave_carry_forward.sql',
+    '0010_add_compoff_ledger.sql'
   ];
 
   for (const file of migrations) {
@@ -81,7 +82,14 @@ app.use((req, res, next) => {
 
   console.log('Custom migrations completed successfully');
 
-  keepConnectionAlive();
+  // Expire old Comp Offs on startup
+  try {
+    const { CompOffCalculator } = await import('./compoff-calculator');
+    const expiredCount = await CompOffCalculator.expireOldCompOffs();
+    console.log(`Expired ${expiredCount} old Comp Off records on startup`);
+  } catch (error) {
+    console.error('Failed to expire old Comp Offs on startup:', error);
+  }
 
   const server = await registerRoutes(app);
 

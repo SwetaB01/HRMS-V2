@@ -35,6 +35,7 @@ import { LeaveForm } from "@/components/leave-form";
 import { Textarea } from "@/components/ui/textarea";
 import { useMutation } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CompOffBalanceCard } from "@/components/compoff-balance-card";
 
 export default function Leaves() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
@@ -353,6 +354,8 @@ export default function Leaves() {
             </CardContent>
           </Card>
         )}
+        
+        <CompOffBalanceCard />
       </div>
 
       {(currentUser?.accessLevel === 'Admin' || currentUser?.accessLevel === 'Manager') ? (

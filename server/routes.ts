@@ -957,6 +957,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Attendance record not found" });
       }
 
+      // Calculate Comp Off if attendance has both check-in and check-out
+      if (attendance.checkIn && attendance.checkOut) {
+        try {
+          const { CompOffCalculator } = await import('./compoff-calculator');
+          await CompOffCalculator.calculateCompOff(id);
+        } catch (compOffError) {
+          console.error('Comp Off calculation error:', compOffError);
+          // Don't fail the attendance update if comp off calculation fails
+        }
+      }
+
       res.json(attendance);
     } catch (error: any) {
       console.error('Attendance update error:', error);
@@ -2453,6 +2464,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error('Failed to delete all leave quotas:', error);
       res.status(500).json({ message: error.message || "Failed to delete leave quotas" });
+    }
+  });
+
+  // Comp Off Routes
+  app.get("/api/compoff/balance", requireAuth, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      const { CompOffCalculator } = await import('./compoff-calculator');
+      const balance = await CompOffCalculator.getCompOffBalance(userId);
+      res.json({ balance });
+    } catch (error: any) {
+      console.error('Failed to fetch Comp Off balance:', error);
+      res.status(500).json({ message: error.message || "Failed to fetch Comp Off balance" });
+    }
+  });
+
+  app.get("/api/compoff/ledger", requireAuth, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      const { CompOffCalculator } = await import('./compoff-calculator');
+      const ledger = await CompOffCalculator.getCompOffLedger(userId);
+      res.json(ledger);
+    } catch (error: any) {
+      console.error('Failed to fetch Comp Off ledger:', error);
+      res.status(500).json({ message: error.message || "Failed to fetch Comp Off ledger" });
+    }
+  });
+
+  app.post("/api/compoff/expire-old", requireAdmin, async (req, res) => {
+    try {
+      const { CompOffCalculator } = await import('./compoff-calculator');
+      const expiredCount = await CompOffCalculator.expireOldCompOffs();
+      res.json({ 
+        message: `Expired ${expiredCount} Comp Off records`,
+        expiredCount 
+      });
+    } catch (error: any) {
+      console.error('Failed to expire Comp Offs:', error);
+      res.status(500).json({ message: error.message || "Failed to expire Comp Offs" });
     }
   });
 

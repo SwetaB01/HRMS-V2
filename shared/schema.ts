@@ -368,3 +368,23 @@ export const insertLeaveCarryForwardSchema = createInsertSchema(leaveCarryForwar
 });
 export type InsertLeaveCarryForward = z.infer<typeof insertLeaveCarryForwardSchema>;
 export type LeaveCarryForward = typeof leaveCarryForward.$inferSelect;
+
+// Comp Off Ledger Table
+export const compOffLedger = pgTable("comp_off_ledger", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => userProfiles.id),
+  attendanceId: varchar("attendance_id").references(() => attendance.id),
+  earnedDate: date("earned_date").notNull(),
+  expiryDate: date("expiry_date").notNull(),
+  compOffDays: numeric("comp_off_days").notNull(),
+  usedDays: numeric("used_days").default("0"),
+  status: text("status").notNull().default("Active"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertCompOffLedgerSchema = createInsertSchema(compOffLedger).omit({ 
+  id: true, 
+  createdAt: true 
+});
+export type InsertCompOffLedger = z.infer<typeof insertCompOffLedgerSchema>;
+export type CompOffLedger = typeof compOffLedger.$inferSelect;
