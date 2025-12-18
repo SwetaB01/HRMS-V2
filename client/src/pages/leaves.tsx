@@ -199,26 +199,6 @@ export default function Leaves() {
     }
   };
 
-  const handleAssignToExistingEmployees = async () => {
-    if (confirm('Assign leaves to all existing employees who joined between Jan 1-15, 2025?')) {
-      try {
-        const response = await fetch('/api/leave-quota/assign-existing-employees', {
-          method: 'POST',
-          credentials: 'include',
-        });
-        if (!response.ok) {
-          const error = await response.json();
-          throw new Error(error.message || 'Failed to assign leaves');
-        }
-        const result = await response.json();
-        queryClient.invalidateQueries({ queryKey: ["/api/leave-balance"] });
-        alert(result.message);
-      } catch (error: any) {
-        alert(error.message || 'Failed to assign leaves');
-      }
-    }
-  };
-
   const handleDeleteAllQuotas = async () => {
     if (confirm('Are you sure you want to delete all leave quotas from all employees? This action cannot be undone.')) {
       try {
@@ -624,13 +604,6 @@ export default function Leaves() {
                     <CardTitle>Quick Actions</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-3">
-                    <Button
-                      variant="outline"
-                      onClick={handleAssignToExistingEmployees}
-                      className="w-full justify-start"
-                    >
-                      Assign to Existing Employees (Jan 1-15, 2025)
-                    </Button>
                     <Button
                       variant="outline"
                       onClick={handleDeleteAllQuotas}
