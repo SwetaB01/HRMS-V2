@@ -905,6 +905,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Attendance record not found" });
       }
 
+      // Prevent editing if regularization is approved or rejected
+      if (existingAttendance.regularizationRequested && 
+          (existingAttendance.regularizationStatus === 'Approved' || 
+           existingAttendance.regularizationStatus === 'Rejected')) {
+        return res.status(403).json({ 
+          message: "Attendance regularization cannot be modified after approval or rejection." 
+        });
+      }
+
       // Check the date being updated (use new date if provided, otherwise use existing)
       const dateToCheck = attendanceDate || existingAttendance.attendanceDate;
 
@@ -1028,6 +1037,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Attendance record not found" });
       }
 
+      // Prevent deleting if regularization is approved or rejected
+      if (attendance.regularizationRequested && 
+          (attendance.regularizationStatus === 'Approved' || 
+           attendance.regularizationStatus === 'Rejected')) {
+        return res.status(403).json({ 
+          message: "Attendance regularization cannot be modified after approval or rejection." 
+        });
+      }
+
       // Managers, HR, and Admins can delete team attendance; employees can only delete their own
       const canDelete = attendance.userId === currentUserId ||
                        ['Admin', 'HR', 'Manager'].includes(userRole?.accessLevel || '');
@@ -1096,6 +1114,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Ensure user can only regularize their own attendance
       if (attendanceRecord.userId !== userId) {
         return res.status(403).json({ message: "You can only regularize your own attendance" });
+      }
+
+      // Prevent resubmitting if regularization is already approved or rejected
+      if (attendanceRecord.regularizationRequested && 
+          (attendanceRecord.regularizationStatus === 'Approved' || 
+           attendanceRecord.regularizationStatus === 'Rejected')) {
+        return res.status(403).json({ 
+          message: "Attendance regularization cannot be modified after approval or rejection." 
+        });
       }
 
       // Get employee details to find their manager

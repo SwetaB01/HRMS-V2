@@ -646,6 +646,10 @@ export default function Attendance() {
                             variant="outline"
                             size="sm"
                             onClick={() => handleEdit(record)}
+                            disabled={
+                              record.regularizationRequested && 
+                              (record.regularizationStatus === 'Approved' || record.regularizationStatus === 'Rejected')
+                            }
                           >
                             <Edit className="h-4 w-4 mr-1" />
                             Edit
@@ -655,7 +659,12 @@ export default function Attendance() {
                             size="sm"
                             onClick={() => handleRegularize(record)}
                             data-testid={`button-regularize-${record.id}`}
-                            disabled={record.regularizationRequested && record.regularizationStatus === 'Pending'}
+                            disabled={
+                              record.regularizationRequested && 
+                              (record.regularizationStatus === 'Pending' || 
+                               record.regularizationStatus === 'Approved' || 
+                               record.regularizationStatus === 'Rejected')
+                            }
                           >
                             Regularize
                           </Button>
@@ -663,11 +672,24 @@ export default function Attendance() {
                             variant="destructive"
                             size="sm"
                             onClick={() => {
+                              if (record.regularizationRequested && 
+                                  (record.regularizationStatus === 'Approved' || record.regularizationStatus === 'Rejected')) {
+                                toast({
+                                  title: "Cannot Delete",
+                                  description: "Attendance regularization cannot be modified after approval or rejection.",
+                                  variant: "destructive",
+                                });
+                                return;
+                              }
                               if (confirm('Are you sure you want to delete this attendance record?')) {
                                 deleteAttendanceMutation.mutate(record.id);
                               }
                             }}
-                            disabled={deleteAttendanceMutation.isPending}
+                            disabled={
+                              deleteAttendanceMutation.isPending ||
+                              (record.regularizationRequested && 
+                               (record.regularizationStatus === 'Approved' || record.regularizationStatus === 'Rejected'))
+                            }
                           >
                             <Trash2 className="h-4 w-4 mr-1" />
                             Delete
