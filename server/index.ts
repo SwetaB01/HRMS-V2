@@ -64,7 +64,8 @@ app.use((req, res, next) => {
     '0001_add_salary_components.sql',
     '0002_add_employee_bank_details.sql',
     '0003_fix_payroll_columns.sql',
-    '0006_add_new_leave_types.sql'
+    '0006_add_new_leave_types.sql',
+    '0007_remove_casual_earned_leaves.sql'
   ];
 
   for (const file of migrations) {
