@@ -84,7 +84,7 @@ export default function Employees() {
     queryKey: ["/api/auth/me"],
   });
 
-  // Check if current user can create/edit employees (Super Admin only)
+  // Check if current user can manage employees (Super Admin only)
   const canManageEmployees = !isLoadingUser && currentUser?.accessLevel === 'Admin';
 
   const getRoleName = (roleId: string | null) => {
@@ -240,6 +240,25 @@ export default function Employees() {
       .includes(searchTerm.toLowerCase())
   );
 
+  // Show loading state while checking permissions
+  if (isLoadingUser) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-semibold mb-1">Employee Management</h1>
+            <p className="text-muted-foreground">
+              Manage employee profiles and access
+            </p>
+          </div>
+        </div>
+        <div className="border rounded-md p-8 text-center">
+          <Skeleton className="h-8 w-64 mx-auto" />
+        </div>
+      </div>
+    );
+  }
+
   // If user is not Super Admin, show access denied message
   if (!canManageEmployees) {
     return (
@@ -252,10 +271,13 @@ export default function Employees() {
             </p>
           </div>
         </div>
-        <div className="border rounded-md p-8 text-center">
-          <p className="text-muted-foreground text-lg">
-            Access Denied. Only Super Admin users can view employee management.
-          </p>
+        <div className="border rounded-md p-8 text-center bg-muted/50">
+          <div className="max-w-md mx-auto space-y-2">
+            <p className="text-lg font-semibold text-destructive">Access Denied</p>
+            <p className="text-muted-foreground">
+              This page is restricted to Super Admin users only. You do not have permission to view or manage employee records.
+            </p>
+          </div>
         </div>
       </div>
     );
