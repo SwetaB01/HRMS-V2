@@ -49,7 +49,16 @@ export default function Approvals() {
   });
 
   const { data: allAttendance, isLoading: isLoadingAttendance } = useQuery<any[]>({
-    queryKey: ["/api/attendance"],
+    queryKey: ["/api/attendance/all"],
+    queryFn: async () => {
+      const response = await fetch("/api/attendance/all", {
+        credentials: "include",
+      });
+      if (!response.ok) {
+        throw new Error("Failed to fetch attendance records");
+      }
+      return response.json();
+    },
     enabled: currentUser?.accessLevel === 'Manager' || currentUser?.accessLevel === 'Admin',
   });
 

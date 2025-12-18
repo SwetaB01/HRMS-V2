@@ -708,6 +708,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/attendance/all", allowRoles('Manager', 'Admin'), async (req, res) => {
+    try {
+      const allAttendance = await storage.getAllAttendance();
+      res.json(allAttendance);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch all attendance records" });
+    }
+  });
+
   app.get("/api/attendance/today-status", requireAuth, async (req, res) => {
     try {
       const userId = req.session.userId!;
