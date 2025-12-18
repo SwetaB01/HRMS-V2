@@ -96,6 +96,15 @@ export function AppSidebar({ currentUser, onLogout }: AppSidebarProps) {
   const isManagerOrAdmin = currentUser?.accessLevel === 'Manager' || currentUser?.accessLevel === 'Admin';
   const isAccountantOrAdmin = currentUser?.accessLevel === 'Accountant' || currentUser?.accessLevel === 'Admin';
   const isSuperAdmin = currentUser?.accessLevel === 'Admin'; // Assuming 'Admin' role is Super Admin
+  
+  // Filter menu items based on user role
+  const visibleMenuItems = menuItems.filter(item => {
+    // Only Super Admin can see Employee Management
+    if (item.title === 'Employee Management') {
+      return isSuperAdmin;
+    }
+    return true;
+  });
 
   return (
     <Sidebar>
@@ -117,7 +126,7 @@ export function AppSidebar({ currentUser, onLogout }: AppSidebarProps) {
           <SidebarGroupLabel>Main Menu</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {menuItems.map((item) => (
+              {visibleMenuItems.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton
                     asChild
