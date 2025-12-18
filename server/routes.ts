@@ -338,6 +338,71 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Create employee with validated data (storage will hash password)
       const employee = await storage.createUserProfile(validated);
 
+      // Auto-assign leaves if joining date is between Jan 1-15, 2025
+      if (employee.joiningDate) {
+        const joiningDate = new Date(employee.joiningDate);
+        const year = joiningDate.getFullYear();
+        const month = joiningDate.getMonth(); // 0-indexed (0 = January)
+        const day = joiningDate.getDate();
+
+        // Check if joining between Jan 1-15, 2025
+        if (year === 2025 && month === 0 && day >= 1 && day <= 15) {
+          console.log(`Auto-assigning leaves for employee ${employee.id} who joined on ${employee.joiningDate}`);
+
+          // Get leave types
+          const allLeaveTypes = await storage.getAllLeaveTypes();
+          const sickLeave = allLeaveTypes.find(lt => lt.name === 'Sick Leave');
+          const plannedLeave = allLeaveTypes.find(lt => lt.name === 'Planned Leave');
+          const publicHoliday = allLeaveTypes.find(lt => lt.name === 'Public Holiday');
+
+          // Calculate remaining months in the year (including current month)
+          const remainingMonths = 12 - month; // January = 0, so 12 - 0 = 12 months
+
+          try {
+            // Assign Sick Leave (0.5 per month, prorated)
+            if (sickLeave) {
+              const sickLeaveDays = (0.5 * remainingMonths).toFixed(1);
+              await storage.createLeaveLedger({
+                userId: employee.id,
+                leaveTypeId: sickLeave.id,
+                totalLeaves: sickLeaveDays,
+                usedLeaves: "0",
+                year: 2025,
+              });
+              console.log(`Assigned ${sickLeaveDays} Sick Leave days`);
+            }
+
+            // Assign Planned Leave (2 per month, prorated)
+            if (plannedLeave) {
+              const plannedLeaveDays = (2 * remainingMonths).toString();
+              await storage.createLeaveLedger({
+                userId: employee.id,
+                leaveTypeId: plannedLeave.id,
+                totalLeaves: plannedLeaveDays,
+                usedLeaves: "0",
+                year: 2025,
+              });
+              console.log(`Assigned ${plannedLeaveDays} Planned Leave days`);
+            }
+
+            // Assign Public Holiday (10 per year, fixed)
+            if (publicHoliday) {
+              await storage.createLeaveLedger({
+                userId: employee.id,
+                leaveTypeId: publicHoliday.id,
+                totalLeaves: "10",
+                usedLeaves: "0",
+                year: 2025,
+              });
+              console.log(`Assigned 10 Public Holiday days`);
+            }
+          } catch (leaveAssignmentError) {
+            console.error('Failed to auto-assign leaves:', leaveAssignmentError);
+            // Continue even if leave assignment fails
+          }
+        }
+      }
+
       // Send welcome email to new employee
       try {
         if (employee.email && plainPassword) {
