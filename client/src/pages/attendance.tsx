@@ -642,58 +642,59 @@ export default function Attendance() {
                       </TableCell>
                       <TableCell>
                         <div className="flex gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleEdit(record)}
-                            disabled={
-                              record.regularizationRequested && 
-                              (record.regularizationStatus === 'Approved' || record.regularizationStatus === 'Rejected')
-                            }
-                          >
-                            <Edit className="h-4 w-4 mr-1" />
-                            Edit
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleRegularize(record)}
-                            data-testid={`button-regularize-${record.id}`}
-                            disabled={
-                              record.regularizationRequested && 
-                              (record.regularizationStatus === 'Pending' || 
-                               record.regularizationStatus === 'Approved' || 
-                               record.regularizationStatus === 'Rejected')
-                            }
-                          >
-                            Regularize
-                          </Button>
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            onClick={() => {
-                              if (record.regularizationRequested && 
-                                  (record.regularizationStatus === 'Approved' || record.regularizationStatus === 'Rejected')) {
-                                toast({
-                                  title: "Cannot Delete",
-                                  description: "Attendance regularization cannot be modified after approval or rejection.",
-                                  variant: "destructive",
-                                });
-                                return;
-                              }
-                              if (confirm('Are you sure you want to delete this attendance record?')) {
-                                deleteAttendanceMutation.mutate(record.id);
-                              }
-                            }}
-                            disabled={
-                              deleteAttendanceMutation.isPending ||
-                              (record.regularizationRequested && 
-                               (record.regularizationStatus === 'Approved' || record.regularizationStatus === 'Rejected'))
-                            }
-                          >
-                            <Trash2 className="h-4 w-4 mr-1" />
-                            Delete
-                          </Button>
+                          {/* Only show Edit button if not approved/rejected */}
+                          {!(record.regularizationRequested && 
+                             (record.regularizationStatus === 'Approved' || record.regularizationStatus === 'Rejected')) && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleEdit(record)}
+                            >
+                              <Edit className="h-4 w-4 mr-1" />
+                              Edit
+                            </Button>
+                          )}
+                          
+                          {/* Only show Regularize button if no regularization is pending/approved/rejected */}
+                          {!(record.regularizationRequested && 
+                             (record.regularizationStatus === 'Pending' || 
+                              record.regularizationStatus === 'Approved' || 
+                              record.regularizationStatus === 'Rejected')) && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleRegularize(record)}
+                              data-testid={`button-regularize-${record.id}`}
+                            >
+                              Regularize
+                            </Button>
+                          )}
+                          
+                          {/* Only show Delete button if not approved/rejected */}
+                          {!(record.regularizationRequested && 
+                             (record.regularizationStatus === 'Approved' || record.regularizationStatus === 'Rejected')) && (
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              onClick={() => {
+                                if (confirm('Are you sure you want to delete this attendance record?')) {
+                                  deleteAttendanceMutation.mutate(record.id);
+                                }
+                              }}
+                              disabled={deleteAttendanceMutation.isPending}
+                            >
+                              <Trash2 className="h-4 w-4 mr-1" />
+                              Delete
+                            </Button>
+                          )}
+                          
+                          {/* Show message if all buttons are hidden */}
+                          {(record.regularizationRequested && 
+                            (record.regularizationStatus === 'Approved' || record.regularizationStatus === 'Rejected')) && (
+                            <span className="text-sm text-muted-foreground">
+                              No actions available
+                            </span>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
