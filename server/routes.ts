@@ -722,6 +722,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.session.userId!;
       const today = new Date().toISOString().split('T')[0];
+      const todayDate = new Date();
+      const dayOfWeek = todayDate.getDay();
+      const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+
+      // Warn if checking in on weekend (allow but notify for Comp Off tracking)
+      if (isWeekend) {
+        console.log(`User ${userId} checking in on weekend (${dayOfWeek === 0 ? 'Sunday' : 'Saturday'}). This may qualify for Comp Off.`);
+      }
 
       // Check if there's an approved leave for today
       const allLeaves = await storage.getLeavesByUser(userId);
@@ -729,8 +737,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (leave.status !== 'Approved') return false;
         const fromDate = new Date(leave.fromDate);
         const toDate = new Date(leave.toDate);
-        const todayDate = new Date(today);
-        return todayDate >= fromDate && todayDate <= toDate;
+        const checkDate = new Date(today);
+        return checkDate >= fromDate && checkDate <= toDate;
       });
 
       if (approvedLeave) {
@@ -764,6 +772,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const currentUserId = req.session.userId!;
       let userRole = req.session.userRole;
       const { userId: targetUserId, attendanceDate, status, checkIn, checkOut } = req.body;
+
+      // Check if the date is a weekend (Saturday or Sunday)
+      const dateObj = new Date(attendanceDate);
+      const dayOfWeek = dateObj.getDay();
+      const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+
+      // Prevent marking regular attendance on weekends unless it's for Comp Off calculation
+      if (isWeekend && status !== 'On Leave') {
+        return res.status(400).json({
+          message: `Cannot mark attendance on weekends (Saturday/Sunday). ${attendanceDate} is a ${dayOfWeek === 0 ? 'Sunday' : 'Saturday'}. Weekends are non-working days.`
+        });
+      }
 
       // Fallback: fetch role from storage if not in session (for backward compatibility with existing sessions)
       if (!userRole) {
@@ -878,6 +898,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Check the date being updated (use new date if provided, otherwise use existing)
       const dateToCheck = attendanceDate || existingAttendance.attendanceDate;
+
+      // Check if the date is a weekend (Saturday or Sunday)
+      const dateObj = new Date(dateToCheck);
+      const dayOfWeek = dateObj.getDay();
+      const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+
+      // Prevent updating to regular attendance on weekends unless it's for leave
+      if (isWeekend && status && status !== 'On Leave') {
+        return res.status(400).json({
+          message: `Cannot mark attendance as ${status} on weekends. ${dateToCheck} is a ${dayOfWeek === 0 ? 'Sunday' : 'Saturday'}. Weekends are non-working days.`
+        });
+      }
 
       // Check if there's an approved leave for this date
       const allLeaves = await storage.getLeavesByUser(userId);

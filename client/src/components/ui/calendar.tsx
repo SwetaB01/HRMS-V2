@@ -5,18 +5,66 @@ import { DayPicker } from "react-day-picker"
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
 
-export type CalendarProps = React.ComponentProps<typeof DayPicker>
+export type CalendarProps = React.ComponentProps<typeof DayPicker> & {
+  disableWeekends?: boolean;
+}
+
+// Helper function to check if a date is a weekend
+const isWeekend = (date: Date) => {
+  const day = date.getDay();
+  return day === 0 || day === 6; // 0 = Sunday, 6 = Saturday
+};
 
 function Calendar({
   className,
   classNames,
   showOutsideDays = true,
+  disableWeekends = false,
+  disabled,
+  modifiers,
+  modifiersClassNames,
   ...props
 }: CalendarProps) {
+  // Add weekend modifier
+  const weekendModifier = React.useMemo(() => ({
+    weekend: (date: Date) => isWeekend(date),
+  }), []);
+
+  // Combine modifiers
+  const combinedModifiers = React.useMemo(() => ({
+    ...modifiers,
+    ...weekendModifier,
+  }), [modifiers, weekendModifier]);
+
+  // Add weekend styling to modifiers classnames
+  const combinedModifiersClassNames = React.useMemo(() => ({
+    ...modifiersClassNames,
+    weekend: "bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-500",
+  }), [modifiersClassNames]);
+
+  // Disable weekends if needed
+  const combinedDisabled = React.useMemo(() => {
+    if (!disableWeekends) return disabled;
+    
+    const weekendDisabled = (date: Date) => isWeekend(date);
+    
+    if (!disabled) return weekendDisabled;
+    if (typeof disabled === 'function') {
+      return (date: Date) => disabled(date) || weekendDisabled(date);
+    }
+    if (Array.isArray(disabled)) {
+      return (date: Date) => disabled.some(d => d.getTime() === date.getTime()) || weekendDisabled(date);
+    }
+    return [disabled, weekendDisabled] as any;
+  }, [disabled, disableWeekends]);
+
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
       className={cn("p-3", className)}
+      modifiers={combinedModifiers}
+      modifiersClassNames={combinedModifiersClassNames}
+      disabled={combinedDisabled}
       classNames={{
         months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
         month: "space-y-4",

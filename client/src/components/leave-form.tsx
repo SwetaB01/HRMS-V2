@@ -1,4 +1,3 @@
-
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -25,7 +24,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
-import { Calendar } from "lucide-react";
+import { CalendarIcon } from "lucide-react";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
+import { format } from "date-fns";
 
 const leaveFormSchema = z.object({
   leaveTypeId: z.string().min(1, "Leave type is required"),
@@ -44,18 +47,18 @@ interface LeaveFormProps {
 // Helper function to calculate leave days
 function calculateLeaveDays(fromDate: string, toDate: string, halfDay: boolean): number {
   if (!fromDate || !toDate) return 0;
-  
+
   // Parse dates as local dates (without timezone conversion)
   const from = new Date(fromDate + 'T00:00:00');
   const to = new Date(toDate + 'T00:00:00');
-  
+
   if (isNaN(from.getTime()) || isNaN(to.getTime())) return 0;
   if (to < from) return 0;
-  
+
   // Calculate difference in days (inclusive of both dates)
   const diffTime = to.getTime() - from.getTime();
   const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1;
-  
+
   // If half day is checked, only 0.5 days regardless of date range
   return halfDay ? 0.5 : diffDays;
 }
@@ -67,13 +70,13 @@ export function LeaveForm({ onSuccess }: LeaveFormProps) {
     queryKey: ["/api/leave-types"],
   });
 
-  const { data: leaveBalance } = useQuery<Array<{ 
-    id: string; 
-    userId: string; 
-    leaveTypeId: string; 
-    totalLeaves: string; 
-    usedLeaves: string; 
-    year: number; 
+  const { data: leaveBalance } = useQuery<Array<{
+    id: string;
+    userId: string;
+    leaveTypeId: string;
+    totalLeaves: string;
+    usedLeaves: string;
+    year: number;
   }>>({
     queryKey: ["/api/leave-balance"],
   });
@@ -88,12 +91,12 @@ export function LeaveForm({ onSuccess }: LeaveFormProps) {
       reason: "",
     },
   });
-  
+
   // Watch form values for live calculation
   const watchedFromDate = useWatch({ control: form.control, name: "fromDate" });
   const watchedToDate = useWatch({ control: form.control, name: "toDate" });
   const watchedHalfDay = useWatch({ control: form.control, name: "halfDay" });
-  
+
   // Calculate leave days based on form values
   const leaveDays = useMemo(() => {
     return calculateLeaveDays(watchedFromDate || "", watchedToDate || "", watchedHalfDay || false);
@@ -200,11 +203,37 @@ export function LeaveForm({ onSuccess }: LeaveFormProps) {
             control={form.control}
             name="fromDate"
             render={({ field }) => (
-              <FormItem>
+              <FormItem className="flex flex-col">
                 <FormLabel>From Date *</FormLabel>
-                <FormControl>
-                  <Input type="date" data-testid="input-from-date" {...field} />
-                </FormControl>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <FormControl>
+                      <Button
+                        variant={"outline"}
+                        className={cn(
+                          "w-full pl-3 text-left font-normal",
+                          !field.value && "text-muted-foreground"
+                        )}
+                      >
+                        {field.value ? format(new Date(field.value), "PPP") : <span>Pick a date</span>}
+                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                      </Button>
+                    </FormControl>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={field.value ? new Date(field.value) : undefined}
+                      onSelect={(date) => field.onChange(date ? format(date, 'yyyy-MM-dd') : '')}
+                      disableWeekends={true}
+                      disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+                <FormDescription>
+                  Weekends (Saturday & Sunday) are disabled.
+                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -214,11 +243,41 @@ export function LeaveForm({ onSuccess }: LeaveFormProps) {
             control={form.control}
             name="toDate"
             render={({ field }) => (
-              <FormItem>
+              <FormItem className="flex flex-col">
                 <FormLabel>To Date *</FormLabel>
-                <FormControl>
-                  <Input type="date" data-testid="input-to-date" {...field} />
-                </FormControl>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <FormControl>
+                      <Button
+                        variant={"outline"}
+                        className={cn(
+                          "w-full pl-3 text-left font-normal",
+                          !field.value && "text-muted-foreground"
+                        )}
+                      >
+                        {field.value ? format(new Date(field.value), "PPP") : <span>Pick a date</span>}
+                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                      </Button>
+                    </FormControl>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      selected={field.value ? new Date(field.value) : undefined}
+                      onSelect={(date) => field.onChange(date ? format(date, 'yyyy-MM-dd') : '')}
+                      disableWeekends={true}
+                      disabled={(date) => {
+                        const today = new Date(new Date().setHours(0, 0, 0, 0));
+                        const fromDate = form.getValues('fromDate') ? new Date(form.getValues('fromDate')) : today;
+                        return date < today || date < fromDate;
+                      }}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+                <FormDescription>
+                  Weekends (Saturday & Sunday) are disabled.
+                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}
@@ -229,7 +288,7 @@ export function LeaveForm({ onSuccess }: LeaveFormProps) {
         {leaveDays > 0 && (
           <Card className="bg-muted/50 border-dashed">
             <CardContent className="flex items-center gap-3 py-3">
-              <Calendar className="h-5 w-5 text-muted-foreground" />
+              <CalendarIcon className="h-5 w-5 text-muted-foreground" />
               <div>
                 <span className="text-sm text-muted-foreground">Number of Days: </span>
                 <span className="font-semibold" data-testid="text-leave-days">

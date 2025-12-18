@@ -99,6 +99,13 @@ export default function Attendance() {
     },
   });
 
+  // Helper to check if a date is weekend
+  const isWeekend = (dateStr: string) => {
+    const date = new Date(dateStr);
+    const day = date.getDay();
+    return day === 0 || day === 6; // Sunday or Saturday
+  };
+
   const regularizationForm = useForm<RegularizationFormValues>({
     resolver: zodResolver(regularizationFormSchema),
     defaultValues: {
@@ -592,8 +599,15 @@ export default function Attendance() {
                   </>
                 ) : attendanceRecords && attendanceRecords.length > 0 ? (
                   attendanceRecords.map((record) => (
-                    <TableRow key={record.id}>
-                      <TableCell>{record.attendanceDate}</TableCell>
+                    <TableRow key={record.id} className={isWeekend(record.attendanceDate) ? "bg-gray-50 dark:bg-gray-900" : ""}>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          {record.attendanceDate}
+                          {isWeekend(record.attendanceDate) && (
+                            <Badge variant="outline" className="text-xs">Weekend</Badge>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell>
                         <div className="flex flex-col gap-1">
                           {getStatusBadge(record)}

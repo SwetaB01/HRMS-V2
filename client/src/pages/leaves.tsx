@@ -292,7 +292,7 @@ export default function Leaves() {
         <div>
           <h1 className="text-3xl font-semibold mb-1">Leave Management</h1>
           <p className="text-muted-foreground">
-            Apply for leaves and track your balance
+            Apply for leaves and track your balance. Weekends (Saturday & Sunday) are non-working days and cannot be selected for leave applications.
           </p>
         </div>
         <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>

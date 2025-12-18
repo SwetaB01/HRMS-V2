@@ -87,13 +87,16 @@ export class CompOffCalculator {
 
   /**
    * Check if a date is a non-working day (weekend or holiday)
+   * Weekends are Saturday (6) and Sunday (0)
    */
   private static async isNonWorkingDay(date: string, userId: string): Promise<boolean> {
     const dateObj = new Date(date);
     const dayOfWeek = dateObj.getDay();
 
-    // Check if weekend (Saturday or Sunday)
+    // Check if weekend (Saturday=6 or Sunday=0)
+    // These are fixed weekends for all employees globally
     if (dayOfWeek === 0 || dayOfWeek === 6) {
+      console.log(`${date} is a weekend (day ${dayOfWeek})`);
       return true;
     }
 
@@ -107,6 +110,10 @@ export class CompOffCalculator {
           gte(holidays.toDate, date)
         )
       );
+
+    if (holidayRecords.length > 0) {
+      console.log(`${date} is a holiday`);
+    }
 
     return holidayRecords.length > 0;
   }
