@@ -357,32 +357,41 @@ export default function Approvals() {
       return true;
     }
 
-    // For managers, show regularizations from their team
+    // For managers, show regularizations assigned to them
     if (currentUser?.accessLevel === 'Manager') {
-      const employee = employees.find(emp => emp.id === att.userId);
-      
-      if (!employee) {
-        return false;
-      }
-
-      // Check if regularization is assigned to this manager
+      // Primary check: regularization is explicitly assigned to this manager
       if (att.regularizationApprovedBy === currentUser?.id) {
         return true;
       }
 
-      // Check if employee is a direct report
-      if (employee.managerId === currentUser?.id) {
+      // Secondary check: employee is a direct report
+      const employee = employees.find(emp => emp.id === att.userId);
+      if (employee && employee.managerId === currentUser?.id) {
         return true;
       }
 
-      // Check if employee is in the same department
-      if (employee.departmentId && currentUser.departmentId && employee.departmentId === currentUser.departmentId) {
+      // Tertiary check: employee is in the same department (fallback)
+      if (employee && employee.departmentId && currentUser.departmentId && employee.departmentId === currentUser.departmentId) {
         return true;
       }
     }
 
     return false;
   }) : [];
+
+  console.log('Pending regularizations filtered:', {
+    totalAttendance: allAttendance?.length || 0,
+    pendingCount: pendingRegularizations.length,
+    currentUserId: currentUser?.id,
+    currentUserRole: currentUser?.accessLevel,
+    regularizations: pendingRegularizations.map(r => ({
+      id: r.id,
+      userId: r.userId,
+      date: r.attendanceDate,
+      approver: r.regularizationApprovedBy,
+      status: r.regularizationStatus
+    }))
+  });
 
   return (
     <div className="space-y-6">

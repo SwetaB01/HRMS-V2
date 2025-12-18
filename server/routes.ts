@@ -1084,6 +1084,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Attendance record not found" });
       }
 
+      // Ensure user can only regularize their own attendance
+      if (attendanceRecord.userId !== userId) {
+        return res.status(403).json({ message: "You can only regularize your own attendance" });
+      }
+
       // Get employee details to find their manager
       const employee = await storage.getUserProfile(attendanceRecord.userId);
       if (!employee) {
@@ -1182,6 +1187,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
+      if (!approverId) {
+        return res.status(400).json({ 
+          message: "No manager found to approve this request. Please contact HR to assign a reporting manager." 
+        });
+      }
+
       console.log('Final approver assignment:', {
         approverId,
         approverName: approver ? `${approver.firstName} ${approver.lastName}` : 'None',
@@ -1192,7 +1203,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         regularizationRequested: true,
         regularizationReason: reason,
         regularizationStatus: 'Pending',
-        regularizationApprovedBy: approverId, // Store the manager who should approve
+        regularizationApprovedBy: approverId,
       };
 
       // Add check-in and check-out times if provided
@@ -1235,7 +1246,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         regularizationRequested: attendance.regularizationRequested
       });
 
-      // Send email notification to appropriate approver
+      // Send email notification to the assigned manager
       try {
         if (employee && approver && approver.email) {
           await emailService.sendAttendanceRegularizationNotification(
@@ -1244,6 +1255,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             attendance.attendanceDate,
             reason
           );
+          console.log('Regularization notification email sent to:', approver.email);
         }
       } catch (emailError) {
         console.error('Failed to send regularization notification email:', emailError);

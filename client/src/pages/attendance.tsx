@@ -231,7 +231,7 @@ export default function Attendance() {
       regularizationForm.reset();
       toast({
         title: "Success",
-        description: "Regularization request submitted successfully",
+        description: "Regularization request submitted to your manager for approval",
       });
     },
     onError: (error: Error) => {
