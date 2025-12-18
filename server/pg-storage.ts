@@ -539,4 +539,225 @@ export class PostgresStorage implements IStorage {
       };
     });
   }
+
+  async getAttendanceByUser(userId: string, fromDate?: string, toDate?: string): Promise<Attendance[]> {
+    return await db.select().from(attendance).where(eq(attendance.userId, userId));
+  }
+
+  async getAllAttendance(): Promise<Attendance[]> {
+    return await db.select().from(attendance);
+  }
+
+  async getAttendanceByDate(userId: string, date: string): Promise<Attendance | undefined> {
+    const result = await db.select().from(attendance)
+      .where(and(
+        eq(attendance.userId, userId),
+        eq(attendance.attendanceDate, date)
+      ))
+      .limit(1);
+    return result[0];
+  }
+
+  async createAttendance(att: InsertAttendance): Promise<Attendance> {
+    const [newAtt] = await db.insert(attendance).values(att).returning();
+    return newAtt;
+  }
+
+  async updateAttendance(id: string, att: Partial<InsertAttendance>): Promise<Attendance | undefined> {
+    const [updated] = await db.update(attendance)
+      .set(att)
+      .where(eq(attendance.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteAttendance(id: string): Promise<boolean> {
+    const result = await db.delete(attendance)
+      .where(eq(attendance.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
+  async getAllHolidays(): Promise<Holiday[]> {
+    return await db.select().from(holidays);
+  }
+
+  async createHoliday(holiday: InsertHoliday): Promise<Holiday> {
+    const [newHoliday] = await db.insert(holidays).values(holiday).returning();
+    return newHoliday;
+  }
+
+  async getHoliday(id: string): Promise<Holiday | undefined> {
+    const result = await db.select().from(holidays).where(eq(holidays.id, id)).limit(1);
+    return result[0];
+  }
+
+  async updateHoliday(id: string, holiday: Partial<InsertHoliday>): Promise<Holiday | undefined> {
+    const [updated] = await db.update(holidays)
+      .set(holiday)
+      .where(eq(holidays.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteHoliday(id: string): Promise<boolean> {
+    const result = await db.delete(holidays)
+      .where(eq(holidays.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
+  async getAllReimbursementTypes(): Promise<ReimbursementType[]> {
+    return await db.select().from(reimbursementTypes);
+  }
+
+  async createReimbursementType(type: InsertReimbursementType): Promise<ReimbursementType> {
+    const [newType] = await db.insert(reimbursementTypes).values(type).returning();
+    return newType;
+  }
+
+  async getReimbursement(id: string): Promise<Reimbursement | undefined> {
+    const result = await db.select().from(reimbursements).where(eq(reimbursements.id, id)).limit(1);
+    return result[0];
+  }
+
+  async getReimbursementsByUser(userId: string): Promise<Reimbursement[]> {
+    return await db.select().from(reimbursements).where(eq(reimbursements.userId, userId));
+  }
+
+  async createReimbursement(reimbursement: InsertReimbursement): Promise<Reimbursement> {
+    const [newReimbursement] = await db.insert(reimbursements).values(reimbursement).returning();
+    return newReimbursement;
+  }
+
+  async updateReimbursement(id: string, reimbursement: Partial<InsertReimbursement>): Promise<Reimbursement | undefined> {
+    const [updated] = await db.update(reimbursements)
+      .set(reimbursement)
+      .where(eq(reimbursements.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteReimbursement(id: string): Promise<boolean> {
+    const result = await db.delete(reimbursements)
+      .where(eq(reimbursements.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
+  async getAllPayroll(): Promise<Payroll[]> {
+    return await db.select().from(payrolls);
+  }
+
+  async createPayroll(payroll: InsertPayroll): Promise<Payroll> {
+    const [newPayroll] = await db.insert(payrolls).values(payroll).returning();
+    return newPayroll;
+  }
+
+  async getPayroll(id: string): Promise<Payroll | undefined> {
+    const result = await db.select().from(payrolls).where(eq(payrolls.id, id)).limit(1);
+    return result[0];
+  }
+
+  async updatePayroll(id: string, payroll: Partial<InsertPayroll>): Promise<Payroll | undefined> {
+    const [updated] = await db.update(payrolls)
+      .set(payroll)
+      .where(eq(payrolls.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deletePayroll(id: string): Promise<boolean> {
+    const result = await db.delete(payrolls)
+      .where(eq(payrolls.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
+  async getAllSalaryComponents(): Promise<SalaryComponent[]> {
+    return await db.select().from(salaryComponents);
+  }
+
+  async createSalaryComponent(component: InsertSalaryComponent): Promise<SalaryComponent> {
+    const [newComponent] = await db.insert(salaryComponents).values(component).returning();
+    return newComponent;
+  }
+
+  async getSalaryComponent(id: string): Promise<SalaryComponent | undefined> {
+    const result = await db.select().from(salaryComponents).where(eq(salaryComponents.id, id)).limit(1);
+    return result[0];
+  }
+
+  async updateSalaryComponent(id: string, component: Partial<InsertSalaryComponent>): Promise<SalaryComponent | undefined> {
+    const [updated] = await db.update(salaryComponents)
+      .set(component)
+      .where(eq(salaryComponents.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteSalaryComponent(id: string): Promise<boolean> {
+    const result = await db.delete(salaryComponents)
+      .where(eq(salaryComponents.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
+  async getAllEmployeeCompensation(): Promise<EmployeeCompensation[]> {
+    return await db.select().from(employeeCompensation);
+  }
+
+  async createEmployeeCompensation(comp: InsertEmployeeCompensation): Promise<EmployeeCompensation> {
+    const [newComp] = await db.insert(employeeCompensation).values(comp).returning();
+    return newComp;
+  }
+
+  async getEmployeeCompensation(id: string): Promise<EmployeeCompensation | undefined> {
+    const result = await db.select().from(employeeCompensation).where(eq(employeeCompensation.id, id)).limit(1);
+    return result[0];
+  }
+
+  async updateEmployeeCompensation(id: string, comp: Partial<InsertEmployeeCompensation>): Promise<EmployeeCompensation | undefined> {
+    const [updated] = await db.update(employeeCompensation)
+      .set(comp)
+      .where(eq(employeeCompensation.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteEmployeeCompensation(id: string): Promise<boolean> {
+    const result = await db.delete(employeeCompensation)
+      .where(eq(employeeCompensation.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
+  async getAllEmployeeBankDetails(): Promise<EmployeeBankDetails[]> {
+    return await db.select().from(employeeBankDetails);
+  }
+
+  async createEmployeeBankDetails(details: InsertEmployeeBankDetails): Promise<EmployeeBankDetails> {
+    const [newDetails] = await db.insert(employeeBankDetails).values(details).returning();
+    return newDetails;
+  }
+
+  async getEmployeeBankDetails(id: string): Promise<EmployeeBankDetails | undefined> {
+    const result = await db.select().from(employeeBankDetails).where(eq(employeeBankDetails.id, id)).limit(1);
+    return result[0];
+  }
+
+  async updateEmployeeBankDetails(id: string, details: Partial<InsertEmployeeBankDetails>): Promise<EmployeeBankDetails | undefined> {
+    const [updated] = await db.update(employeeBankDetails)
+      .set(details)
+      .where(eq(employeeBankDetails.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteEmployeeBankDetails(id: string): Promise<boolean> {
+    const result = await db.delete(employeeBankDetails)
+      .where(eq(employeeBankDetails.id, id))
+      .returning();
+    return result.length > 0;
+  }
 }
