@@ -150,8 +150,6 @@ export default function Leaves() {
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
-          leaveTypeId: quotaLeaveTypeId,
-          totalLeaves: parseInt(quotaAmount),
           year: parseInt(quotaYear),
         }),
       });
@@ -163,9 +161,10 @@ export default function Leaves() {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/leave-balance"] });
-      alert(`Successfully assigned leave quota to ${data.count} employees`);
-      setQuotaLeaveTypeId("");
-      setQuotaAmount("10");
+      const detailsMsg = data.details ? `\n\nDetails:\n${data.details.map((d: any) => 
+        `${d.employeeName} (DOJ: ${d.joiningDate})\n  Sick: ${d.sickLeaves}, Planned: ${d.plannedLeaves}, Public Holidays: ${d.publicHolidays}`
+      ).join('\n')}` : '';
+      alert(`${data.message}${detailsMsg}`);
     },
     onError: (error: any) => {
       alert(error.message || "Failed to assign leave quota");
@@ -584,54 +583,37 @@ export default function Leaves() {
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2">
                       <Users className="h-5 w-5" />
-                      Assign Quota to All Employees
+                      Assign Quota to All Employees (Based on DOJ)
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <div>
-                      <label className="text-sm font-medium">Leave Type</label>
-                      <select
-                        className="w-full mt-1 p-2 border rounded-md"
-                        value={quotaLeaveTypeId}
-                        onChange={(e) => setQuotaLeaveTypeId(e.target.value)}
-                      >
-                        <option value="">Select leave type</option>
-                        {leaveTypes?.map((type) => (
-                          <option key={type.id} value={type.id}>
-                            {type.name}
-                          </option>
-                        ))}
-                      </select>
+                    <div className="bg-blue-50 p-3 rounded-md text-sm">
+                      <p className="font-medium mb-1">Automatic Calculation Rules:</p>
+                      <ul className="list-disc list-inside space-y-1 text-xs">
+                        <li>Sick Leave: 0.5 per month</li>
+                        <li>Planned Leave: 2 per month</li>
+                        <li>Public Holidays: Only holidays after DOJ</li>
+                        <li>First half joining (1-15): Full month entitlement</li>
+                        <li>Second half joining (16-end): Half planned leave for joining month</li>
+                      </ul>
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label className="text-sm font-medium">Total Leaves</label>
-                        <input
-                          type="number"
-                          className="w-full mt-1 p-2 border rounded-md"
-                          value={quotaAmount}
-                          onChange={(e) => setQuotaAmount(e.target.value)}
-                          min="0"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-sm font-medium">Year</label>
-                        <input
-                          type="number"
-                          className="w-full mt-1 p-2 border rounded-md"
-                          value={quotaYear}
-                          onChange={(e) => setQuotaYear(e.target.value)}
-                          min="2020"
-                          max="2030"
-                        />
-                      </div>
+                    <div>
+                      <label className="text-sm font-medium">Year</label>
+                      <input
+                        type="number"
+                        className="w-full mt-1 p-2 border rounded-md"
+                        value={quotaYear}
+                        onChange={(e) => setQuotaYear(e.target.value)}
+                        min="2020"
+                        max="2030"
+                      />
                     </div>
                     <Button
                       onClick={() => assignQuotaMutation.mutate()}
-                      disabled={!quotaLeaveTypeId || assignQuotaMutation.isPending}
+                      disabled={assignQuotaMutation.isPending}
                       className="w-full"
                     >
-                      {assignQuotaMutation.isPending ? "Assigning..." : "Assign Quota"}
+                      {assignQuotaMutation.isPending ? "Assigning..." : "Assign Quota (Auto-Calculate)"}
                     </Button>
                   </CardContent>
                 </Card>

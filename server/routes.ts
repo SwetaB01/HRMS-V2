@@ -2321,50 +2321,164 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Assign leave quota to all employees - HR and Admin only
   app.post("/api/leave-quota/assign-all", requireHROrAdmin, async (req, res) => {
     try {
-      const { leaveTypeId, totalLeaves, year } = req.body;
+      const { year } = req.body;
 
-      if (!leaveTypeId || !totalLeaves || !year) {
+      if (!year) {
         return res.status(400).json({
-          message: "Leave type, total leaves, and year are required"
+          message: "Year is required"
         });
       }
+
+      // Get all leave types
+      const allLeaveTypes = await storage.getAllLeaveTypes();
+      const sickLeave = allLeaveTypes.find(lt => lt.name === 'Sick Leave');
+      const plannedLeave = allLeaveTypes.find(lt => lt.name === 'Planned Leave');
+      const publicHoliday = allLeaveTypes.find(lt => lt.name === 'Public Holiday');
+
+      if (!sickLeave || !plannedLeave || !publicHoliday) {
+        return res.status(400).json({
+          message: "Required leave types (Sick Leave, Planned Leave, Public Holiday) not found"
+        });
+      }
+
+      // Get all holidays for the year
+      const allHolidays = await storage.getAllHolidays();
+      const yearHolidays = allHolidays.filter(h => {
+        const holidayYear = new Date(h.fromDate).getFullYear();
+        return holidayYear === parseInt(year);
+      });
 
       // Get all active employees
       const employees = await storage.getAllUserProfiles();
       const activeEmployees = employees.filter(emp => emp.status === 'Active');
 
-      // Create leave ledger entries for all employees
       const results = [];
       for (const employee of activeEmployees) {
-        // Check if ledger entry already exists
-        const existingLedger = await storage.getLeaveLedgerByUserAndType(
+        if (!employee.joiningDate) {
+          console.log(`Skipping employee ${employee.id}: No joining date`);
+          continue;
+        }
+
+        const joiningDate = new Date(employee.joiningDate);
+        const joiningYear = joiningDate.getFullYear();
+        const joiningMonth = joiningDate.getMonth(); // 0-indexed
+        const joiningDay = joiningDate.getDate();
+
+        // Only process if joining year matches the assignment year
+        if (joiningYear !== parseInt(year)) {
+          console.log(`Skipping employee ${employee.id}: Joining year ${joiningYear} doesn't match ${year}`);
+          continue;
+        }
+
+        // Calculate months remaining in the financial year (Jan-Dec)
+        const monthsInYear = 12;
+        const monthsRemaining = monthsInYear - joiningMonth;
+
+        // Determine if joining in first half (1-15) or second half (16-end)
+        const isFirstHalf = joiningDay >= 1 && joiningDay <= 15;
+        const isSecondHalf = joiningDay >= 16;
+
+        let sickLeaveDays = 0;
+        let plannedLeaveDays = 0;
+
+        if (isFirstHalf) {
+          // Full month entitlement for joining month + remaining months
+          sickLeaveDays = 0.5 * monthsRemaining;
+          plannedLeaveDays = 2 * monthsRemaining;
+        } else if (isSecondHalf) {
+          // Half entitlement for joining month + full for remaining months
+          sickLeaveDays = 0.5 + (0.5 * (monthsRemaining - 1));
+          plannedLeaveDays = 1 + (2 * (monthsRemaining - 1));
+        }
+
+        // Count public holidays occurring on or after joining date
+        let publicHolidayCount = 0;
+        for (const holiday of yearHolidays) {
+          const holidayFromDate = new Date(holiday.fromDate);
+          if (holidayFromDate >= joiningDate) {
+            publicHolidayCount += holiday.totalHolidays || 1;
+          }
+        }
+
+        // Assign Sick Leave
+        const existingSickLedger = await storage.getLeaveLedgerByUserAndType(
           employee.id,
-          leaveTypeId,
-          year
+          sickLeave.id,
+          parseInt(year)
         );
 
-        if (existingLedger) {
-          // Update existing ledger
-          const updated = await storage.updateLeaveLedger(existingLedger.id, {
-            totalLeaves: totalLeaves.toString(),
+        if (existingSickLedger) {
+          await storage.updateLeaveLedger(existingSickLedger.id, {
+            totalLeaves: sickLeaveDays.toFixed(1),
           });
-          results.push(updated);
         } else {
-          // Create new ledger entry
-          const newLedger = await storage.createLeaveLedger({
+          await storage.createLeaveLedger({
             userId: employee.id,
-            leaveTypeId,
-            totalLeaves: totalLeaves.toString(),
+            leaveTypeId: sickLeave.id,
+            totalLeaves: sickLeaveDays.toFixed(1),
             usedLeaves: "0",
-            year,
+            year: parseInt(year),
           });
-          results.push(newLedger);
         }
+
+        // Assign Planned Leave
+        const existingPlannedLedger = await storage.getLeaveLedgerByUserAndType(
+          employee.id,
+          plannedLeave.id,
+          parseInt(year)
+        );
+
+        if (existingPlannedLedger) {
+          await storage.updateLeaveLedger(existingPlannedLedger.id, {
+            totalLeaves: plannedLeaveDays.toString(),
+          });
+        } else {
+          await storage.createLeaveLedger({
+            userId: employee.id,
+            leaveTypeId: plannedLeave.id,
+            totalLeaves: plannedLeaveDays.toString(),
+            usedLeaves: "0",
+            year: parseInt(year),
+          });
+        }
+
+        // Assign Public Holidays
+        const existingPublicHolidayLedger = await storage.getLeaveLedgerByUserAndType(
+          employee.id,
+          publicHoliday.id,
+          parseInt(year)
+        );
+
+        if (existingPublicHolidayLedger) {
+          await storage.updateLeaveLedger(existingPublicHolidayLedger.id, {
+            totalLeaves: publicHolidayCount.toString(),
+          });
+        } else {
+          await storage.createLeaveLedger({
+            userId: employee.id,
+            leaveTypeId: publicHoliday.id,
+            totalLeaves: publicHolidayCount.toString(),
+            usedLeaves: "0",
+            year: parseInt(year),
+          });
+        }
+
+        results.push({
+          employeeId: employee.id,
+          employeeName: `${employee.firstName} ${employee.lastName}`,
+          joiningDate: employee.joiningDate,
+          isFirstHalf,
+          monthsRemaining,
+          sickLeaves: sickLeaveDays.toFixed(1),
+          plannedLeaves: plannedLeaveDays,
+          publicHolidays: publicHolidayCount,
+        });
       }
 
       res.json({
-        message: `Leave quota assigned to ${results.length} employees`,
+        message: `Leave quota assigned to ${results.length} employees based on DOJ`,
         count: results.length,
+        details: results,
       });
     } catch (error: any) {
       console.error('Failed to assign leave quota:', error);
