@@ -1,4 +1,5 @@
 
+
 -- Create Comp Off Ledger table
 CREATE TABLE IF NOT EXISTS comp_off_ledger (
   id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -12,6 +13,14 @@ CREATE TABLE IF NOT EXISTS comp_off_ledger (
   created_at TIMESTAMP DEFAULT NOW()
 );
 
--- Create index for faster queries
-CREATE INDEX idx_compoff_user_status ON comp_off_ledger(user_id, status);
-CREATE INDEX idx_compoff_expiry ON comp_off_ledger(expiry_date, status);
+-- Create indexes for faster queries only if they don't exist
+DO $$ 
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_compoff_user_status') THEN
+    CREATE INDEX idx_compoff_user_status ON comp_off_ledger(user_id, status);
+  END IF;
+  
+  IF NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'idx_compoff_expiry') THEN
+    CREATE INDEX idx_compoff_expiry ON comp_off_ledger(expiry_date, status);
+  END IF;
+END $$;
