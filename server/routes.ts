@@ -2329,6 +2329,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      const assignmentYear = parseInt(year);
+
       // Get all leave types
       const allLeaveTypes = await storage.getAllLeaveTypes();
       const sickLeave = allLeaveTypes.find(lt => lt.name === 'Sick Leave');
@@ -2345,17 +2347,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const allHolidays = await storage.getAllHolidays();
       const yearHolidays = allHolidays.filter(h => {
         const holidayYear = new Date(h.fromDate).getFullYear();
-        return holidayYear === parseInt(year);
+        return holidayYear === assignmentYear;
       });
+
+      // Count total public holidays for the year
+      const totalPublicHolidays = yearHolidays.reduce((sum, h) => sum + (h.totalHolidays || 1), 0);
 
       // Get all active employees
       const employees = await storage.getAllUserProfiles();
       const activeEmployees = employees.filter(emp => emp.status === 'Active');
 
       const results = [];
+      const skipped = [];
+
       for (const employee of activeEmployees) {
         if (!employee.joiningDate) {
-          console.log(`Skipping employee ${employee.id}: No joining date`);
+          skipped.push({
+            employeeId: employee.id,
+            employeeName: `${employee.firstName} ${employee.lastName}`,
+            reason: 'No joining date'
+          });
           continue;
         }
 
@@ -2364,47 +2375,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const joiningMonth = joiningDate.getMonth(); // 0-indexed
         const joiningDay = joiningDate.getDate();
 
-        // Only process if joining year matches the assignment year
-        if (joiningYear !== parseInt(year)) {
-          console.log(`Skipping employee ${employee.id}: Joining year ${joiningYear} doesn't match ${year}`);
-          continue;
-        }
-
-        // Calculate months remaining in the financial year (Jan-Dec)
-        const monthsInYear = 12;
-        const monthsRemaining = monthsInYear - joiningMonth;
-
-        // Determine if joining in first half (1-15) or second half (16-end)
-        const isFirstHalf = joiningDay >= 1 && joiningDay <= 15;
-        const isSecondHalf = joiningDay >= 16;
-
         let sickLeaveDays = 0;
         let plannedLeaveDays = 0;
+        let publicHolidayDays = 0;
+        let isFirstHalf = false;
+        let monthsRemaining = 12;
 
-        if (isFirstHalf) {
-          // Full month entitlement for joining month + remaining months
-          sickLeaveDays = 0.5 * monthsRemaining;
-          plannedLeaveDays = 2 * monthsRemaining;
-        } else if (isSecondHalf) {
-          // Half entitlement for joining month + full for remaining months
-          sickLeaveDays = 0.5 + (0.5 * (monthsRemaining - 1));
-          plannedLeaveDays = 1 + (2 * (monthsRemaining - 1));
-        }
+        // If employee joined in the assignment year
+        if (joiningYear === assignmentYear) {
+          // Calculate months remaining in the year
+          monthsRemaining = 12 - joiningMonth;
 
-        // Count public holidays occurring on or after joining date
-        let publicHolidayCount = 0;
-        for (const holiday of yearHolidays) {
-          const holidayFromDate = new Date(holiday.fromDate);
-          if (holidayFromDate >= joiningDate) {
-            publicHolidayCount += holiday.totalHolidays || 1;
+          // Determine if joining in first half (1-15) or second half (16-end)
+          isFirstHalf = joiningDay >= 1 && joiningDay <= 15;
+          const isSecondHalf = joiningDay >= 16;
+
+          if (isFirstHalf) {
+            // Full month entitlement for joining month + remaining months
+            sickLeaveDays = 0.5 * monthsRemaining;
+            plannedLeaveDays = 2 * monthsRemaining;
+          } else if (isSecondHalf) {
+            // Half entitlement for joining month + full for remaining months
+            sickLeaveDays = 0.25 + (0.5 * (monthsRemaining - 1));
+            plannedLeaveDays = 1 + (2 * (monthsRemaining - 1));
           }
+
+          // Count public holidays occurring on or after joining date
+          for (const holiday of yearHolidays) {
+            const holidayFromDate = new Date(holiday.fromDate);
+            if (holidayFromDate >= joiningDate) {
+              publicHolidayDays += holiday.totalHolidays || 1;
+            }
+          }
+        } 
+        // If employee joined before the assignment year, give full year entitlement
+        else if (joiningYear < assignmentYear) {
+          sickLeaveDays = 0.5 * 12; // 6 days per year
+          plannedLeaveDays = 2 * 12; // 24 days per year
+          publicHolidayDays = totalPublicHolidays; // All public holidays
+          isFirstHalf = true;
+          monthsRemaining = 12;
+        }
+        // If employee joins after the assignment year, skip
+        else {
+          skipped.push({
+            employeeId: employee.id,
+            employeeName: `${employee.firstName} ${employee.lastName}`,
+            reason: `Joining year ${joiningYear} is after ${assignmentYear}`
+          });
+          continue;
         }
 
         // Assign Sick Leave
         const existingSickLedger = await storage.getLeaveLedgerByUserAndType(
           employee.id,
           sickLeave.id,
-          parseInt(year)
+          assignmentYear
         );
 
         if (existingSickLedger) {
@@ -2417,7 +2443,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             leaveTypeId: sickLeave.id,
             totalLeaves: sickLeaveDays.toFixed(1),
             usedLeaves: "0",
-            year: parseInt(year),
+            year: assignmentYear,
           });
         }
 
@@ -2425,7 +2451,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const existingPlannedLedger = await storage.getLeaveLedgerByUserAndType(
           employee.id,
           plannedLeave.id,
-          parseInt(year)
+          assignmentYear
         );
 
         if (existingPlannedLedger) {
@@ -2438,7 +2464,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             leaveTypeId: plannedLeave.id,
             totalLeaves: plannedLeaveDays.toString(),
             usedLeaves: "0",
-            year: parseInt(year),
+            year: assignmentYear,
           });
         }
 
@@ -2446,20 +2472,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const existingPublicHolidayLedger = await storage.getLeaveLedgerByUserAndType(
           employee.id,
           publicHoliday.id,
-          parseInt(year)
+          assignmentYear
         );
 
         if (existingPublicHolidayLedger) {
           await storage.updateLeaveLedger(existingPublicHolidayLedger.id, {
-            totalLeaves: publicHolidayCount.toString(),
+            totalLeaves: publicHolidayDays.toString(),
           });
         } else {
           await storage.createLeaveLedger({
             userId: employee.id,
             leaveTypeId: publicHoliday.id,
-            totalLeaves: publicHolidayCount.toString(),
+            totalLeaves: publicHolidayDays.toString(),
             usedLeaves: "0",
-            year: parseInt(year),
+            year: assignmentYear,
           });
         }
 
@@ -2471,14 +2497,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           monthsRemaining,
           sickLeaves: sickLeaveDays.toFixed(1),
           plannedLeaves: plannedLeaveDays,
-          publicHolidays: publicHolidayCount,
+          publicHolidays: publicHolidayDays,
         });
       }
 
       res.json({
-        message: `Leave quota assigned to ${results.length} employees based on DOJ`,
+        message: `Leave quota assigned to ${results.length} employees for ${assignmentYear}`,
         count: results.length,
+        skippedCount: skipped.length,
         details: results,
+        skipped: skipped,
       });
     } catch (error: any) {
       console.error('Failed to assign leave quota:', error);
